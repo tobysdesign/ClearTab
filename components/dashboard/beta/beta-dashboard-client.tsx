@@ -20,7 +20,6 @@ import { type ReactNode } from 'react'
 import { BrandedLoader, Tooltip, TooltipTrigger, TooltipContent } from '@cleartab/ui'
 import {
   useBetaWidgets,
-  PRESET_DEFAULT_DOCK,
   awayFromDock,
   type BetaPresetLayout,
   type CustomLayoutState,
@@ -101,15 +100,10 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
   })
   const [dropZones, setDropZones] = useState<DropZone[]>([])
 
-  // Selecting a preset also moves the dock to that preset's default position (Focus → side,
-  // the rest → bottom). Persist it the same way a manual dock move does.
+  // Selecting a preset sets the layout but leaves the dock where the user put it (the dock
+  // is an independent setting, defaulting to the bottom).
   const selectPreset = useCallback((layout: BetaPresetLayout) => {
     setPresetLayout(layout)
-    if (layout !== 'custom') {
-      const dock = PRESET_DEFAULT_DOCK[layout]
-      setPosition(dock)
-      try { window.localStorage.setItem('dock-position', dock) } catch {}
-    }
     // Let widgets react to the preset (e.g. the notes sidebar collapses under Minimal)
     window.dispatchEvent(new CustomEvent('cleartab-preset-change', { detail: { preset: layout } }))
   }, [setPresetLayout])

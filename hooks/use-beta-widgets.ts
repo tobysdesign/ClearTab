@@ -52,15 +52,6 @@ export const PRESET_DEFAULT_VISIBILITY: Record<Exclude<BetaPresetLayout, 'custom
 
 export type DockPosition = 'top' | 'left' | 'right' | 'bottom'
 
-// Each preset also starts the dock in a default position. Focus puts it on the side so the
-// Tasks | Notes columns get the full height; the rest keep it along the bottom.
-export const PRESET_DEFAULT_DOCK: Record<Exclude<BetaPresetLayout, 'custom'>, DockPosition> = {
-  notetaker: 'bottom',
-  even: 'bottom',
-  taskmaster: 'left',
-  minimal: 'bottom',
-}
-
 // The side a dock overlay (tooltip/popover) should open toward: away from the edge the
 // dock sits on, which is also the direction with the most room. Keeps every dock icon's
 // overlay pointing the same way and auto-follows wherever the dock is moved.
