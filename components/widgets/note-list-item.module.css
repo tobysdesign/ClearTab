@@ -81,16 +81,6 @@
   transition: all 0.2s ease;
 }
 
-.expandedItem:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
-/* Active state - must come after hover */
-.expandedItem:global(.widget-list-item--active) {
-  background: #272727 !important;
-  border: 1px solid #454545 !important;
-}
-
 .itemHeader {
   display: flex;
   justify-content: space-between;
