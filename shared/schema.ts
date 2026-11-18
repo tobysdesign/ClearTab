@@ -3,7 +3,6 @@ import {
   integer,
   jsonb,
   pgEnum,
-  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -13,9 +12,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { authenticatedRole } from "drizzle-orm/supabase";
 // Simple UUID v4 generator for edge compatibility
 function generateUUID(): string {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
@@ -177,14 +174,6 @@ export const notes = pgTable(
       .notNull()
       .$onUpdate(() => new Date()),
   },
-  (table) => ({
-    rls: pgPolicy("notes RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 export const tasks = pgTable(
@@ -211,14 +200,6 @@ export const tasks = pgTable(
       .notNull()
       .$onUpdate(() => new Date()),
   },
-  (table) => ({
-    rls: pgPolicy("tasks RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 // Explicitly define Task type to ensure correct content typing and new isHighPriority field
@@ -271,14 +252,6 @@ export const userPreferences = pgTable(
     // Dragged width (px) of the notes sidebar, synced across the user's devices.
     notesSidebarWidth: integer("notes_sidebar_width"),
   },
-  (table) => ({
-    rls: pgPolicy("user_preferences RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 export const chatMessages = pgTable(
@@ -296,14 +269,6 @@ export const chatMessages = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     expiresAt: timestamp("expires_at").notNull(), // auto-delete after few days
   },
-  (table) => ({
-    rls: pgPolicy("chat_messages RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 // Emotional metadata stored locally for querying/visualization
@@ -327,14 +292,6 @@ export const emotionalMetadata = pgTable(
     mem0MemoryId: text("mem0_memory_id"), // reference to mem0 memory
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => ({
-    rls: pgPolicy("emotional_metadata RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 // Global memory usage tracking table
@@ -351,14 +308,6 @@ export const memoryUsage = pgTable(
     totalTokens: integer("total_tokens").notNull(),
     totalCost: text("total_cost").notNull(),
   },
-  (table) => ({
-    rls: pgPolicy("memory_usage RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 export const memories = pgTable(
@@ -375,14 +324,6 @@ export const memories = pgTable(
     type: text("type").notNull(), // e.g., 'episodic', 'semantic', 'declarative'
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => ({
-    rls: pgPolicy("memories RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 export const appSettings = pgTable(
@@ -402,14 +343,6 @@ export const appSettings = pgTable(
       .notNull()
       .$onUpdate(() => new Date()),
   },
-  (table) => ({
-    rls: pgPolicy("app_settings RLS policy", {
-      using: sql`auth.uid() = ${table.userId}`,
-      withCheck: sql`auth.uid() = ${table.userId}`,
-      to: authenticatedRole,
-      for: "all",
-    }),
-  }),
 ).enableRLS();
 
 // Chrome extension sign-ins. The extension can't use the web session cookie, so it holds an

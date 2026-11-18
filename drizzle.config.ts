@@ -1,3 +1,8 @@
+// ⚠️ Migrations are NOT managed by Drizzle anymore — do not run `drizzle-kit generate`.
+// Its snapshot is frozen at migration 0006, so generate diffs against a stale baseline and
+// produces a destructive, wrong migration. Schema changes go through Supabase migrations
+// (see supabase/migrations/ and migrations/README.md). This config is kept only for
+// `drizzle-kit studio` / introspection; schema.ts remains the ORM type source.
 import { defineConfig } from "drizzle-kit";
 import * as dotenv from 'dotenv';
 
