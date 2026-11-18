@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { usePreferences } from '@/hooks/use-preferences'
 import type { PanelNode, DropZone } from '@/lib/panel-tree'
-import { presetToTree, moveWidget } from '@/lib/panel-tree'
+import { presetToTree, moveWidget, setSizesByVisibleLeaves } from '@/lib/panel-tree'
 import { apiFetch } from '@/lib/api-fetch'
 
 export type BetaPresetLayout = 'notetaker' | 'even' | 'taskmaster' | 'minimal' | 'custom'
@@ -246,6 +246,25 @@ export function useBetaWidgets() {
     setPresetLayoutState('custom')
   }, [presetLayout])
 
+  // Persist a panel drag-resize. Like rearrange, any customisation of a preset forks it into
+  // a 'custom' layout; the new sizes land in the stored tree (matched by the divider's visible
+  // widgets) and sync to localStorage + the DB via the effects above. A drag that didn't change
+  // anything (no matching split, or same sizes) is a no-op and does NOT fork the preset.
+  const resizeInCustomLayout = useCallback(
+    (leftLeaves: WidgetId[], rightLeaves: WidgetId[], sizes: [number, number]) => {
+      const isVisible = (id: WidgetId) => widgets[id] ?? true
+      const baseTree =
+        presetLayout === 'custom' && customLayout.tree
+          ? customLayout.tree
+          : presetToTree(presetLayout === 'custom' ? 'notetaker' : presetLayout)
+      const nextTree = setSizesByVisibleLeaves(baseTree, isVisible, leftLeaves, rightLeaves, sizes)
+      if (nextTree === baseTree) return // nothing matched or no real change
+      setCustomLayout({ tree: nextTree })
+      setPresetLayoutState('custom')
+    },
+    [presetLayout, customLayout, widgets],
+  )
+
   const activeCount = useMemo(() => {
     return Object.values(widgets).filter(Boolean).length
   }, [widgets])
@@ -261,5 +280,6 @@ export function useBetaWidgets() {
     totalCount,
     customLayout,
     moveWidgetInCustomLayout,
+    resizeInCustomLayout,
   }
 }

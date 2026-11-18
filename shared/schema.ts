@@ -268,6 +268,8 @@ export const userPreferences = pgTable(
     layout: text("layout").default("notetaker"),
     widgets: jsonb("widgets").$type<Record<string, boolean>>(),
     customLayout: jsonb("custom_layout").$type<{ tree: unknown } | null>(),
+    // Dragged width (px) of the notes sidebar, synced across the user's devices.
+    notesSidebarWidth: integer("notes_sidebar_width"),
   },
   (table) => ({
     rls: pgPolicy("user_preferences RLS policy", {

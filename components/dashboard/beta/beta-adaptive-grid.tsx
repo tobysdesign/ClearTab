@@ -11,7 +11,7 @@ import { WeatherWidgetNew } from '@/components/widgets/weather-widget-new'
 import { RecorderWidget } from '@/components/widgets/recorder-widget'
 import { CountdownWidget } from '@/components/widgets/countdown-widget-main'
 import { BetaPresetLayout, WidgetVisibilityState, WidgetId, CustomLayoutState } from '@/hooks/use-beta-widgets'
-import { PanelNode, DropZone, collapseForVisibility, presetToTree } from '@/lib/panel-tree'
+import { PanelNode, DropZone, collapseForVisibility, presetToTree, leavesOf } from '@/lib/panel-tree'
 import { useDockPadding } from '@/hooks/use-dock-padding'
 import { useIsStacked } from '@/hooks/use-stacked-layout'
 import { EditOverlay } from './edit-overlay'
@@ -162,6 +162,8 @@ interface BetaAdaptiveGridProps {
   searchQuery?: string
   editMode?: boolean
   onMoveWidget?: (draggedId: WidgetId, targetId: WidgetId, zone: DropZone) => void
+  // Committed on drag-end: the widgets on each side of the resized divider + the new sizes.
+  onResizeCommit?: (leftLeaves: WidgetId[], rightLeaves: WidgetId[], sizes: [number, number]) => void
 }
 
 /*
@@ -221,11 +223,19 @@ export function BetaAdaptiveGrid({
   searchQuery: _searchQuery,
   editMode = false,
   onMoveWidget,
+  onResizeCommit,
 }: BetaAdaptiveGridProps) {
   const padding = useDockPadding(dockPosition)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const settled = useSettledLayout(containerRef)
   const isStacked = useIsStacked()
+
+  // Resize is persisted on drag-END only. react-resizable-panels fires onLayout on mount with
+  // the default sizes too; committing those would fork every preset to 'custom' just by loading.
+  // So onLayout records the latest sizes only while a handle is actively dragged, and the commit
+  // fires when that drag ends. One handle drags at a time, so a single pending slot is enough.
+  const draggingRef = React.useRef(false)
+  const pendingResize = React.useRef<{ left: WidgetId[]; right: WidgetId[]; sizes: [number, number] } | null>(null)
 
   const isVisible = (id: WidgetId) => visibleWidgets[id] ?? true
 
@@ -258,15 +268,36 @@ export function BetaAdaptiveGrid({
         </EditOverlay>
       )
     }
+    const pinned = !!node.fixedHeightPx && (node.fixedHeightPx[0] != null || node.fixedHeightPx[1] != null)
     return (
-      <AdaptivePanelGroup direction={node.direction === 'row' ? 'horizontal' : 'vertical'} className={styles.panelGroupFull}>
+      <AdaptivePanelGroup
+        direction={node.direction === 'row' ? 'horizontal' : 'vertical'}
+        className={styles.panelGroupFull}
+        onLayout={(sizes: number[]) => {
+          // Only while actively dragging — ignores the mount/relayout calls that carry defaults.
+          if (!draggingRef.current || pinned || sizes.length !== 2) return
+          pendingResize.current = {
+            left: leavesOf(node.children[0]),
+            right: leavesOf(node.children[1]),
+            sizes: [sizes[0], sizes[1]],
+          }
+        }}
+      >
         <AdaptivePanel defaultSize={node.sizes[0]} minHeightPx={nodeMinHeightPx(node.children[0])} minWidthUnits={nodeMinWidthUnits(node.children[0])} fixedHeightPx={node.fixedHeightPx?.[0] ?? undefined} className={styles.widgetPanel}>
           {renderPanelNode(node.children[0])}
         </AdaptivePanel>
         <PanelResizeHandle
           // A split with a pinned (fixed-height) child can't be resized, so the handle is
           // inert — disable it rather than leave a draggable-looking line that does nothing.
-          disabled={!!node.fixedHeightPx && (node.fixedHeightPx[0] != null || node.fixedHeightPx[1] != null)}
+          disabled={pinned}
+          onDragging={(isDragging: boolean) => {
+            draggingRef.current = isDragging
+            if (!isDragging && pendingResize.current) {
+              const p = pendingResize.current
+              pendingResize.current = null
+              onResizeCommit?.(p.left, p.right, p.sizes)
+            }
+          }}
           hitAreaMargins={RESIZE_HIT_MARGINS}
           className={node.direction === 'row' ? styles.resizeHandleHorizontal : styles.resizeHandleVertical}
         />

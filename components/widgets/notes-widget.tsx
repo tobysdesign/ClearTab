@@ -37,6 +37,9 @@ import { toast as sonnerToast } from "sonner";
 import { MoreActionsIcon, ChevronLeftIcon } from "@/components/icons";
 import { useChatContext } from "@/hooks/use-chat-context";
 import { useIsStacked } from "@/hooks/use-stacked-layout";
+import { usePreferences, PREFERENCES_QUERY_KEY, type Preferences } from "@/hooks/use-preferences";
+import { apiFetch } from "@/lib/api-fetch";
+import { useQueryClient } from "@tanstack/react-query";
 import { getDemoApi } from "@/lib/demo/mode";
 
 // "Today, 4:12 am", "Yesterday, 9:03 pm", "5 Oct, 3:10 pm" (year only when it isn't this year)
@@ -70,6 +73,10 @@ interface ResizablePanelsProps {
   onWidthChange?: (width: number) => void;
   /** Narrow screens: show only the list or only the editor, full width */
   stackedView?: "list" | "editor";
+  /** Account-synced width from the DB (null = not set, undefined = not loaded yet). */
+  syncedWidth?: number | null;
+  /** Called on drag-end with the final expanded width, to persist it to the DB. */
+  onWidthCommit?: (width: number) => void;
 }
 
 // Rail width the list collapses to when `collapsed` is set (under the 100px threshold
@@ -89,6 +96,29 @@ function presetWantsCollapsedSidebar(): boolean {
   }
 }
 
+// Persist the user's dragged sidebar width (per-device) so it survives reloads in both the
+// web app and the extension — plain localStorage works on the chrome-extension:// origin too.
+// Only an expanded width (>= 100px) is stored; the collapsed rail is driven by the preset.
+const NOTES_SIDEBAR_WIDTH_KEY = "ct:notes:sidebar-width";
+function readSavedSidebarWidth(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(NOTES_SIDEBAR_WIDTH_KEY);
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n >= 100 ? n : null;
+  } catch {
+    return null;
+  }
+}
+function saveSidebarWidth(width: number) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(NOTES_SIDEBAR_WIDTH_KEY, String(Math.round(width)));
+  } catch {
+    // private mode / quota — ignore, the width just won't persist
+  }
+}
+
 function ResizablePanels({
   children,
   defaultWidth = 300,
@@ -98,6 +128,8 @@ function ResizablePanels({
   onToggleCollapse,
   onWidthChange,
   stackedView,
+  syncedWidth,
+  onWidthCommit,
 }: ResizablePanelsProps) {
   const [currentWidth, setCurrentWidth] = useState(collapsed ? COLLAPSED_RAIL_WIDTH : defaultWidth);
   const [containerWidth, setContainerWidth] = useState(0);
@@ -127,6 +159,46 @@ function ResizablePanels({
     [minWidth, maxWidth],
   );
 
+  // Saved width is read from localStorage once, then kept in a ref so later resizes (window,
+  // container) don't re-hit storage on every frame. The ref is refreshed when the user drags.
+  const savedWidthRef = useRef<number | null | undefined>(undefined);
+  if (savedWidthRef.current === undefined) savedWidthRef.current = readSavedSidebarWidth();
+  // Latest width seen during a drag, saved on release (so we store the final size, not every frame).
+  const lastDragWidth = useRef<number | null>(null);
+
+  // Width to use when expanded: the saved width (clamped to the current container so it can't
+  // overflow a smaller window) if the user set one, otherwise the proportional default.
+  const expandedWidthFor = useCallback(
+    (containerW: number) => {
+      const saved = savedWidthRef.current;
+      if (saved == null) return proportionalWidthFor(containerW);
+      const maxAllowed = Math.min(maxWidth, containerW * 0.4);
+      return Math.max(minWidth, Math.min(saved, maxAllowed));
+    },
+    [proportionalWidthFor, minWidth, maxWidth],
+  );
+
+  // Account-synced width from the DB: localStorage already restored instantly on mount (no CLS);
+  // when the first fresh DB value arrives it wins (another device may have changed it). Applied
+  // once — later refetches just echo our own saves, so re-applying could clobber a live edit.
+  const appliedSyncedRef = useRef(false);
+  useEffect(() => {
+    if (appliedSyncedRef.current) return;
+    if (typeof syncedWidth !== "number" || syncedWidth < 100) return;
+    appliedSyncedRef.current = true;
+    if (syncedWidth === savedWidthRef.current) return; // already matches local
+    savedWidthRef.current = syncedWidth;
+    saveSidebarWidth(syncedWidth);
+    if (!collapsed && containerWidth > 0 && !isResizing.current) {
+      const maxAllowed = Math.min(maxWidth, containerWidth * 0.4);
+      const clamped = Math.max(minWidth, Math.min(syncedWidth, maxAllowed));
+      setCurrentWidth(clamped);
+      onWidthChange?.(clamped);
+    }
+    // onWidthChange is stable; excluded to avoid resubscribe churn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncedWidth, collapsed, containerWidth, minWidth, maxWidth]);
+
   // Size the list before the first paint. Waiting for the ResizeObserver painted it at
   // the 300px default first, then shrank it: the editor slid over and the header
   // re-wrapped, which was most of the dashboard's layout shift (CLS).
@@ -134,7 +206,7 @@ function ResizablePanels({
     const width = containerRef.current?.clientWidth ?? 0;
     if (width <= 0) return;
     setContainerWidth(width);
-    const next = collapsed ? COLLAPSED_RAIL_WIDTH : proportionalWidthFor(width);
+    const next = collapsed ? COLLAPSED_RAIL_WIDTH : expandedWidthFor(width);
     setCurrentWidth(next);
     onWidthChange?.(next);
     // Mount only; the ResizeObserver below handles later size changes
@@ -148,22 +220,18 @@ function ResizablePanels({
       onWidthChange?.(COLLAPSED_RAIL_WIDTH);
       return;
     }
-    // Set proportional width: 1/3 of container width, but respect right panel minimum
+    // Expanded: the saved width (clamped) if the user set one, else 1/3 of the container.
     if (containerWidth > 0) {
-      const maxAllowedWidth = Math.min(maxWidth, containerWidth * 0.4);
-      const proportionalWidth = Math.max(
-        minWidth,
-        Math.min(containerWidth / 3, maxAllowedWidth),
-      );
-      setCurrentWidth(proportionalWidth);
-      onWidthChange?.(proportionalWidth);
+      const next = expandedWidthFor(containerWidth);
+      setCurrentWidth(next);
+      onWidthChange?.(next);
     } else {
       setCurrentWidth(defaultWidth);
       onWidthChange?.(defaultWidth);
     }
     // onWidthChange is stable (setState); excluded to avoid resubscribe churn
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsed, defaultWidth, containerWidth, minWidth, maxWidth]);
+  }, [collapsed, defaultWidth, containerWidth, minWidth, maxWidth, expandedWidthFor]);
 
   // Track container width changes for proportional resizing
   useEffect(() => {
@@ -181,9 +249,9 @@ function ResizablePanels({
           // Update currentWidth proportionally if not currently resizing and not
           // held collapsed (collapsed keeps the fixed rail width)
           if (!isResizing.current && !collapsedRef.current && newContainerWidth > 0) {
-            const proportionalWidth = proportionalWidthFor(newContainerWidth);
-            setCurrentWidth(proportionalWidth);
-            onWidthChange?.(proportionalWidth);
+            const next = expandedWidthFor(newContainerWidth);
+            setCurrentWidth(next);
+            onWidthChange?.(next);
           }
         });
       }
@@ -191,7 +259,7 @@ function ResizablePanels({
 
     resizeObserver.observe(containerRef.current);
     return () => resizeObserver.disconnect();
-  }, [proportionalWidthFor, onWidthChange]);
+  }, [expandedWidthFor, onWidthChange]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -205,6 +273,15 @@ function ResizablePanels({
     isResizing.current = false;
     document.removeEventListener("mousemove", handleMouseMove);
     document.removeEventListener("mouseup", handleMouseUp);
+    // Persist the final expanded width (per-device). Widths under the 100px collapse
+    // threshold are the mini rail, not an expanded size, so leave the saved width intact.
+    const finalWidth = lastDragWidth.current;
+    lastDragWidth.current = null;
+    if (!collapsed && finalWidth != null && finalWidth >= 100) {
+      savedWidthRef.current = finalWidth;
+      saveSidebarWidth(finalWidth);
+      onWidthCommit?.(finalWidth);
+    }
   };
 
   const handleMouseMove = (e: MouseEvent) => {
@@ -215,6 +292,7 @@ function ResizablePanels({
     // Constrain to min/max width and container size (right panel gets at least 60%)
     const maxAllowedWidth = Math.min(maxWidth, containerWidth * 0.4); // Max 40% of container (so right gets 60%)
     newWidth = Math.max(minWidth, Math.min(newWidth, maxAllowedWidth));
+    lastDragWidth.current = newWidth;
     setCurrentWidth(newWidth);
     onWidthChange?.(newWidth);
   };
@@ -313,6 +391,31 @@ export function NotesWidget() {
     insertNoteAtIndex,
   } = useNotes();
   const { toast } = useToast();
+
+  // Notes sidebar width syncs to the account (DB) in addition to the device-local localStorage
+  // cache. Read the DB value (only once it's genuinely fresh, not the localStorage placeholder)
+  // and persist new drags back to it; ResizablePanels reconciles the two.
+  const { data: preferences, isPlaceholderData: prefsArePlaceholder } = usePreferences();
+  const queryClient = useQueryClient();
+  const syncedSidebarWidth =
+    prefsArePlaceholder || typeof preferences?.notesSidebarWidth !== "number"
+      ? undefined
+      : preferences.notesSidebarWidth;
+  const persistSidebarWidth = useCallback(
+    (width: number) => {
+      // Keep the shared preferences cache in step so a refetch doesn't echo back a stale width.
+      queryClient.setQueryData(PREFERENCES_QUERY_KEY, (prev: Preferences | null | undefined) => ({
+        ...(prev ?? {}),
+        notesSidebarWidth: width,
+      }));
+      apiFetch("/api/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notesSidebarWidth: width }),
+      }).catch((e) => console.warn("Failed to sync notes sidebar width to DB", e));
+    },
+    [queryClient],
+  );
   // The first draft exists from the very first paint (created synchronously here, not in
   // a post-mount effect) so it is never *inserted* into an already-rendered sidebar list.
   // That late insertion is what shifted the list — on load, and again on the first
@@ -1232,6 +1335,8 @@ export function NotesWidget() {
         onToggleCollapse={handleToggleCollapse}
         onWidthChange={setPanelWidth}
         stackedView={isStacked ? stackedView : undefined}
+        syncedWidth={syncedSidebarWidth}
+        onWidthCommit={persistSidebarWidth}
       >
         {/* Notes List */}
         <div className={notesStyles.notesListPanel}>

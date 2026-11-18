@@ -194,3 +194,46 @@ export function collapseForVisibility(
   if (right) return right
   return null
 }
+
+// All widget ids under a subtree.
+export function leavesOf(node: PanelNode): WidgetId[] {
+  if (node.type === 'widget') return [node.id]
+  return [...leavesOf(node.children[0]), ...leavesOf(node.children[1])]
+}
+
+function visibleLeavesKey(node: PanelNode, isVisible: (id: WidgetId) => boolean): string {
+  return leavesOf(node).filter(isVisible).sort().join(',')
+}
+
+// A resized split is identified in the rendered (collapsed) tree by the set of visible
+// widgets on each side of its divider. collapseForVisibility can shorten paths when a whole
+// side is hidden, so we match the stored tree by that visible-leaf signature rather than a
+// path. Returns the SAME tree reference when nothing matches or the sizes are unchanged, so
+// callers can detect a no-op (and avoid forking a preset into a custom layout needlessly).
+export function setSizesByVisibleLeaves(
+  tree: PanelNode,
+  isVisible: (id: WidgetId) => boolean,
+  leftLeaves: WidgetId[],
+  rightLeaves: WidgetId[],
+  sizes: [number, number],
+): PanelNode {
+  const wanted = [...leftLeaves].sort().join(',') + '|' + [...rightLeaves].sort().join(',')
+  const EPS = 0.5 // ignore sub-pixel/rounding-only "changes"
+
+  const recurse = (node: PanelNode): PanelNode => {
+    if (node.type === 'widget') return node
+    const key = visibleLeavesKey(node.children[0], isVisible) + '|' + visibleLeavesKey(node.children[1], isVisible)
+    if (key === wanted) {
+      if (Math.abs(node.sizes[0] - sizes[0]) < EPS && Math.abs(node.sizes[1] - sizes[1]) < EPS) {
+        return node // no meaningful change
+      }
+      return { ...node, sizes: [sizes[0], sizes[1]] }
+    }
+    const left = recurse(node.children[0])
+    const right = recurse(node.children[1])
+    if (left === node.children[0] && right === node.children[1]) return node
+    return { ...node, children: [left, right] }
+  }
+
+  return recurse(tree)
+}

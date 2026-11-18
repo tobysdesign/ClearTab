@@ -87,6 +87,7 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
     activeCount,
     customLayout,
     moveWidgetInCustomLayout,
+    resizeInCustomLayout,
   } = useBetaWidgets()
 
   const [position, setPosition] = useState<DockPosition>(() => {
@@ -379,6 +380,9 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
             searchQuery={searchQuery}
             editMode={editingEnabled && editMode}
             onMoveWidget={editingEnabled ? moveWidgetInCustomLayout : undefined}
+            // Resize isn't gated by edit mode (handles are always live), but skip persisting
+            // while a transient layout preview is shown, so a preview resize can't be saved.
+            onResizeCommit={layoutOverride ? undefined : resizeInCustomLayout}
           />
         </Suspense>
       </div>
