@@ -12,8 +12,9 @@ const PopoverTrigger = PopoverPrimitive.Trigger
 const PopoverAnchor = PopoverPrimitive.Anchor
 
 const popoverContentStyles: React.CSSProperties = {
-  // Above dock panels (99999), which popovers often open from
-  zIndex: 100001,
+  // Ground menu band by default; flips to the overlay band (above a sheet /
+  // dock panel) while one is open — see --z-adaptive-menu in app/globals.css.
+  zIndex: 'var(--z-adaptive-menu)',
   width: 'auto',
   borderRadius: '12px',
   border: '1px solid #252525',

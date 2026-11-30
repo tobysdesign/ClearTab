@@ -14,7 +14,7 @@
     /* layout */
     position: absolute;
     top: 100%;
-    z-index: 100001;
+    z-index: var(--z-adaptive-menu);
 
     /* box model */
     /* Hug the widest item (items are nowrap) instead of a fixed shared width */

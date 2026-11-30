@@ -43,7 +43,7 @@ export function Editor({
   value,
   onChange,
   className,
-  placeholder: _placeholder = "Start writing...",
+  placeholder: _placeholder = "Enter note details",
   editable = true,
   onOpenAiChat,
   onCreateTask,

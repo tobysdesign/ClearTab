@@ -92,7 +92,7 @@ export function EditOverlay({ widgetId, children, active, className, onMove }: E
       drag={active}
       dragSnapToOrigin
       dragElastic={0.2}
-      whileDrag={{ zIndex: 50, scale: 1.01 }}
+      whileDrag={{ zIndex: 'var(--z-modal)', scale: 1.01 }}
       onDrag={(_e, info) => handleDrag(info.point)}
       onDragEnd={(_e, info) => handleDragEnd(info.point)}
     >

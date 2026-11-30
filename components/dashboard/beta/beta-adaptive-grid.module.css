@@ -94,22 +94,22 @@
   border-radius: 24px;
   border: 1.5px solid rgba(56, 189, 248, 0.45);
   pointer-events: none;
-  z-index: 30;
+  z-index: var(--z-ground-menu);
   animation: spotlightPulse 2.6s ease-in-out infinite;
 }
 
 
-/* Horizontal resize handle (resizing columns) */
+/* Horizontal resize handle (resizing columns). A 1px hairline; the ::after gives
+   a wide hit target so it's still easy to grab. */
 .resizeHandleHorizontal {
-  width: 4px;
+  width: 1px;
   margin: 0 7px;
   background-color: rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
   transition: background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   position: relative;
   cursor: ew-resize;
   flex-shrink: 0;
-  z-index: 20;
+  z-index: var(--z-ground-menu);
 }
 
 /* Large hit target for easy grabbing */
@@ -120,26 +120,25 @@
   bottom: 0;
   left: -14px;
   right: -14px;
-  z-index: 25;
+  z-index: var(--z-ground-menu);
 }
 
 .resizeHandleHorizontal:hover,
 .resizeHandleHorizontal[data-resize-handle-active] {
-  background-color: #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  background-color: #ff4f6a;
+  box-shadow: 0 0 8px rgba(255, 79, 106, 0.5);
 }
 
-/* Vertical resize handle (resizing rows) */
+/* Vertical resize handle (resizing rows). A 1px hairline, like the horizontal. */
 .resizeHandleVertical {
-  height: 4px;
+  height: 1px;
   margin: 7px 0;
   background-color: rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
   transition: background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   position: relative;
   cursor: ns-resize;
   flex-shrink: 0;
-  z-index: 20;
+  z-index: var(--z-ground-menu);
 }
 
 /* Large hit target for easy grabbing */
@@ -150,13 +149,13 @@
   right: 0;
   top: -14px;
   bottom: -14px;
-  z-index: 25;
+  z-index: var(--z-ground-menu);
 }
 
 .resizeHandleVertical:hover,
 .resizeHandleVertical[data-resize-handle-active] {
-  background-color: #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  background-color: #ff4f6a;
+  box-shadow: 0 0 8px rgba(255, 79, 106, 0.5);
 }
 
 @media (max-width: 768px) {

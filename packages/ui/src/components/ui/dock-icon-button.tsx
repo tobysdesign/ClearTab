@@ -47,7 +47,7 @@ export function DockIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{btn}</TooltipTrigger>
-      <TooltipContent side={tooltipSide}>
+      <TooltipContent side={tooltipSide} band="overlay">
         <span>{title}</span>
         {shortcut ? <TooltipShortcut>{shortcut}</TooltipShortcut> : null}
       </TooltipContent>

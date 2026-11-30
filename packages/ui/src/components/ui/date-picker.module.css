@@ -75,5 +75,5 @@
 .calendarPopover {
     width: auto;
     padding: 0;
-    z-index: 9999;
+    z-index: var(--z-adaptive-menu);
 }

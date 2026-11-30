@@ -1,7 +1,7 @@
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 99998;
+  z-index: var(--z-overlay-backdrop);
   /* Purely cosmetic: a light wash that fades the content behind the panel
      (matching the task drawer's overlay), rather than a dark dim. pointer-events
      stay off so clicking outside (or another dock button) still closes/switches
@@ -10,9 +10,22 @@
   background: rgba(255, 255, 255, 0.16);
 }
 
+/* Spotlight variant of the scrim: the element is a transparent box the size of
+   the trigger, and the box-shadow paints the same wash (matching .scrim) outward
+   in every direction, leaving the box itself clear. The result dims everything
+   except the trigger, so the selected item stays bright above the overlay. The
+   component sets top/left/width/height/border-radius inline from the trigger. */
+.scrimSpotlight {
+  position: fixed;
+  z-index: var(--z-overlay-backdrop);
+  pointer-events: none;
+  background: transparent;
+  box-shadow: 0 0 0 100vmax rgba(255, 255, 255, 0.16);
+}
+
 .panelPositioner {
   position: fixed;
-  z-index: 99999;
+  z-index: var(--z-overlay);
   /* The actual transform (translateX(-50%) for top/bottom, none for the side
      placements) is set inline by the component per placement. */
 }
@@ -25,11 +38,12 @@
   background: #141416;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 20px;
-  box-shadow:
-    0 30px 60px -12px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+  /* Single 1px border only (no extra inset ring) so the tail's border is the
+     same weight and colour and joins it as one continuous outline. */
+  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.85);
   color: #fff;
-  max-width: calc(100vw - 48px);
+  /* 10px side gutters on narrow screens, matching the notes/tasks mobile sheet. */
+  max-width: calc(100vw - 20px);
   max-height: 80vh;
   overflow-y: auto;
   box-sizing: border-box;
@@ -45,34 +59,38 @@
   position: absolute;
   width: 18px;
   height: 18px;
-  background: #3a3a3a;
-  border-right: 1px solid #3a3a3a;
-  border-bottom: 1px solid #3a3a3a;
+  background: #141416;
+  /* Same colour + weight as the panel border so the two read as one outline. */
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0 0 3px 0;
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
 
-/* Panel above the trigger -> point faces down off the panel's bottom edge. */
+/* Panel above the trigger -> point faces down off the panel's bottom edge.
+   -8px (not -9) overlaps the base 1px into the panel so the tail border meets
+   the panel border with no joint gap. */
 .tailDown {
-  bottom: -9px;
+  bottom: -8px;
   transform: translateX(-50%) rotate(45deg);
 }
 
 /* Panel below the trigger -> point faces up off the panel's top edge. */
 .tailUp {
-  top: -9px;
+  top: -8px;
   transform: translateX(-50%) rotate(225deg);
 }
 
 /* Panel to the right of the trigger -> point faces left off the left edge. */
 .tailLeft {
-  left: -9px;
+  left: -8px;
   transform: translateY(-50%) rotate(135deg);
 }
 
 /* Panel to the left of the trigger -> point faces right off the right edge. */
 .tailRight {
-  right: -9px;
+  right: -8px;
   transform: translateY(-50%) rotate(315deg);
 }
+

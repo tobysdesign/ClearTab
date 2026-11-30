@@ -75,7 +75,7 @@ export function DatePicker({
       <PopoverContent
         className={styles.calendarPopover}
         align="start"
-        style={{ zIndex: 9999 }}
+        style={{ zIndex: 'var(--z-adaptive-menu)' }}
       >
         <CalendarComponent
           mode="single"

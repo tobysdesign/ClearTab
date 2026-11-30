@@ -1,0 +1,91 @@
+/* Fixed bottom navigation bar for the mobile swipe shell. Portaled to <body> and
+   given a z-index above the AI/Settings DockPanel overlay (z 99999) so the nav
+   stays visible and tappable while an overlay is open. Its footprint is reserved
+   in the shell by .dockSpacer. The visible control is a centred floating pill. */
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-dock);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+/* Matches the desktop dock container (.dock-container + .dock-content):
+   same background, radius, padding, hairline-ring shadow and blur. */
+.pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px;
+  border-radius: 12px;
+  background-color: rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 0 20px rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+
+/* The maroon ellipse sitting under the active content-pane icon. It slides
+   between the Notes button (progress 0) and the Tasks button (progress 1).
+   Geometry: desktop-sized 42px buttons with a 16px gap (.containerHorizontal) and
+   pill padding-left 8px, so the Notes icon centre is at 29px and the step to Tasks
+   is 58px. The egg is 42px wide (half = 21px), resting left 8px, translated 58px. */
+.egg {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  width: 42px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mobile-accent, #ff4f6a) 42%, transparent);
+  transform: translateX(calc(var(--nav-progress, 0) * 58px));
+  transition: transform 0.08s linear;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Sizing (42px square, radius) is inherited from the base DockIconButton — the
+   same as the desktop dock. Only stacking + colour are set here. */
+.navButton {
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color 0.18s ease;
+}
+
+.navButton:hover {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Neutralise the base DockIconButton's hover/focus background so the sliding egg
+   is the only highlight. Without this, a sticky :hover after a tap (common on
+   touch) leaves a grey rounded square behind the active icon. The `.pill`
+   prefix outranks the base `.dockIconButton:hover` rule. */
+.pill .navButton,
+.pill .navButton:hover,
+.pill .navButton:focus,
+.pill .navButton:active {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* The active content-pane icon reads bright white, lifted above the egg. */
+.navButtonActive,
+.navButtonActive:hover {
+  color: #ffffff;
+}
+
+/* Sizing (42px circle) inherited from the base AiShaderButton, as on desktop. */
+.aiButton {
+  position: relative;
+  z-index: 1;
+}

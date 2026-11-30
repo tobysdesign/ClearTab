@@ -38,9 +38,9 @@
     /* layout */
     position: relative;
 
-    /* box model */
-    width: 2px;
-    min-width: 2px;
+    /* box model — a 1px hairline (the ::before gives a wide hit area). */
+    width: 1px;
+    min-width: 1px;
 
     /* visual */
     background-color: #28282b;
@@ -48,7 +48,7 @@
     /* state */
     cursor: col-resize;
     transition: all 150ms ease-out;
-    z-index: 10;
+    z-index: var(--z-ground-raised);
 }
 
 /* Larger hit area for easier grabbing */
@@ -65,12 +65,12 @@
 
 .resizableHandle:hover {
     /* visual */
-    background-color: #ff4f4f;
+    background-color: #ff4f6a;
 }
 
 .resizableHandle:active {
     /* visual */
-    background-color: #ff4f4f;
+    background-color: #ff4f6a;
 }
 
 .resizableRight {
@@ -183,11 +183,95 @@
     height: 100%;
 }
 
+/* Mobile: the editor fills the full-viewport MobileSheet. The editor panel and
+   its content flex so the Done footer pins to the bottom and the body scrolls
+   internally (notesContentPanel is otherwise height:100%). */
+.noteSheet .notesEditorPanel {
+    flex: 1;
+    min-height: 0;
+}
+
+.noteSheet .notesContentPanel {
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    /* Drop the desktop right-panel corner rounding inside the modal card. */
+    border-radius: 0;
+}
+
+/* Match the settings modal's 16px horizontal content padding (the editor's own
+   paddings are asymmetric — 10/18 — on desktop). */
+.noteSheet .notesEditorHeader {
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+.noteSheet .notesEditorContainer {
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+/* Sheet footer with the Done button, matching the tasks modal footer. */
+.notePopoverFooter {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Mobile sheet: X close (top-right) matching the task sheet. */
+.noteCloseButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.noteCloseButton:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+/* Mobile sheet footer: actions menu (left) + Done / Add note (right). */
+.noteSheetFooter {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.noteSheetFooterLeft {
+    display: flex;
+    align-items: center;
+}
+
+.noteSheetFooterRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
 .notesContentPanel {
     /* layout */
     display: flex;
     flex-direction: column;
     position: relative;
+    /* Size container so the editor header can reflow when it gets narrow. */
+    container-type: inline-size;
 
     /* box model */
     width: 100%;
@@ -208,14 +292,34 @@
 }
 
 .notesHeaderContent {
-    /* layout */
+    /* layout: the actions sit at the TOP next to the title's first line (not
+       vertically centred on a multi-line title). */
     display: flex;
-    align-items: end;
+    align-items: flex-start;
     justify-content: space-between;
 
     /* box model */
     gap: 0.5rem;
     margin-bottom: 0;
+}
+
+/* Too narrow for the title and the actions side by side: put the actions on
+   their own line at the top, right-aligned, with the title below. */
+@container (max-width: 220px) {
+    .notesHeaderContent {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .notesActions {
+        justify-content: flex-end;
+    }
+}
+
+/* Mobile sheet: the title can wrap several lines, so the X close sits at the
+   top-right beside the first line rather than vertically centred. */
+.noteSheet .notesHeaderContent {
+    align-items: flex-start;
 }
 
 /* Title: label stacked above the input */
@@ -270,16 +374,17 @@
     outline: none;
     resize: none;
 
-    /* Single line: a long title scrolls sideways instead of wrapping to a
-       second row (which pushed the editor down). The caret stays in view. */
-    white-space: nowrap;
-    overflow-x: auto;
+    /* Multiline: long titles wrap to a second row (and manual line breaks are
+       preserved). The JS auto-height grows the textarea to fit. */
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    overflow-x: hidden;
     overflow-y: hidden;
     scrollbar-width: none;
 
     /* typography */
-    font-weight: 400;
-    font-size: 14px;
+    font-weight: 600;
+    font-size: 16px;
     line-height: 22px;
     color: #d2d2d2;
 
@@ -299,10 +404,12 @@
 }
 
 .notesActions {
-    /* layout */
+    /* The actions (⋮ + Close) sit side by side, vertically centred together. */
     flex-shrink: 0;
-    width:24px;
-    margin-bottom:0px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0px;
 }
 
 /* Notes Widget: Save Status */
@@ -311,7 +418,7 @@
     position: absolute;
     right: 1.5rem;
     bottom: 1.5rem;
-    z-index: 100;
+    z-index: var(--z-ground-sticky);
 
     /* box model */
     padding: 0.5rem 0.75rem;
@@ -393,11 +500,14 @@
 
 /* Notes Widget: Editor Scroll */
 .notesEditorScroll {
-    /* layout */
+    /* layout: a flex column so the editor inside stretches to fill the height. */
     flex: 1;
-    /* Borderless: the note body reads as plain text on the card, left-aligned under its
-       label (same 10px inset as the title). */
-    margin: 0 10px 10px 10px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    /* Borderless: the note body reads as plain text on the card, flush-left under
+       the title (the title's own inset provides the left margin; no extra here). */
+    margin: 0 10px 10px 0;
     padding: 2px 10px;
     background: transparent;
     border: none;
@@ -410,8 +520,11 @@
 
 /* Notes Widget: Editor Container */
 .notesEditorContainer {
-    /* layout */
+    /* layout: fill the scroll well and pass the height down to Quill. */
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 
     /* box model — horizontal inset comes from the content well (.notesEditorScroll) */
     padding: 0;
@@ -424,18 +537,37 @@
     cursor: text;
 }
 
+/* Quill's own container fills the editor container so the editor fills the note. */
+.notesEditorContainer :global(.ql-container) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
 /* NOTE: .ql-editor/.ql-blank are Quill's own global classes, so they must be wrapped in
    :global() — otherwise CSS Modules hashes them and these rules never match the editor
    (which left the placeholder on Quill's default left: 15px, the "dented" placeholder). */
 .notesEditorContainer :global(.ql-editor) {
     padding: 0;
-    min-height: 300px;
+    /* Fill the available height (so clicking anywhere focuses it and there's no
+       dead space), and scroll internally once the note is long. */
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     cursor: text;
 }
 
 .notesEditorContainer :global(.ql-editor.ql-blank)::before {
     /* Align the placeholder with where typed text starts (editor padding-left is 0). */
     left: 0;
+}
+
+/* Reduce the big default list indent: drop the list's own left padding so the
+   markers sit flush with the body (the li keeps its 1.5em so text still hangs). */
+.notesEditorContainer :global(.ql-editor ol),
+.notesEditorContainer :global(.ql-editor ul) {
+    padding-left: 0;
 }
 
 /* Notes Widget: Empty State */

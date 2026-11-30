@@ -7,22 +7,26 @@
     justify-content: center;
     gap: 6px;
     white-space: nowrap;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #d4d4d8;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-tertiary);
     font-size: 13px;
     font-weight: 500;
     padding: 6px 16px;
-    border-radius: 8px;
+    border-radius: 10px;
     outline: none;
     cursor: pointer;
     transition: all 0.15s ease;
+    /* Every button is at least 34x34 (border-box so this is the total size). */
+    box-sizing: border-box;
+    min-width: 34px;
+    min-height: 34px;
 }
 
 .baseButton:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.2);
-    color: #f4f4f4;
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: var(--text-primary);
 }
 
 .baseButton:focus-visible {
@@ -44,82 +48,78 @@
     transition: color 0.2s ease;
 }
 
-.destructive {
-    background: linear-gradient(180deg, #612323 0%, #501818 100%);
-    border-color: rgba(255, 120, 120, 0.2);
-    color: #ffecec;
+.baseButton.destructive {
+    background: linear-gradient(180deg, #4f1c1c 0%, #401313 100%);
+    border-color: rgba(255, 120, 120, 0.15);
+    color: #f3d9d9;
 }
 
-.destructive:hover {
+.baseButton.destructive:hover {
     background: linear-gradient(180deg, #702929 0%, #5c1c1c 100%);
     border-color: rgba(255, 120, 120, 0.3);
     color: #ffffff;
 }
 
-.success {
-    background: linear-gradient(rgb(15 66 36) 0%, rgb(12 48 28) 100%);
-    border-color: rgba(120, 255, 170, 0.18);
-    color: #ffffff;
+.baseButton.success {
+    background: linear-gradient(rgb(12 52 28) 0%, rgb(9 38 22) 100%);
+    border-color: rgba(120, 255, 170, 0.14);
+    color: #e8f5ec;
 }
 
-.success:hover {
+.baseButton.success:hover {
     background: linear-gradient(rgb(20 82 46) 0%, rgb(16 60 36) 100%);
     border-color: rgba(120, 255, 170, 0.3);
     color: #ffffff;
 }
 
-/* Outline: base shape, no fill */
-.outline {
-    background: transparent;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #a1a1aa;
+/* --- Hierarchy tiers (token-driven): primary > secondary > tertiary.
+   Each is compounded with .baseButton so it reliably beats the base styling.
+   Legacy variants (outline/ghost/ghost-icon/white) alias onto these in the cva. */
+
+/* Primary: the one deliberate inversion — a light CTA. Rests a touch below
+   pure white so hover can brighten to full #fff. */
+.baseButton.primary {
+    background: #e2e2e2;
+    border: 1px solid #e2e2e2;
+    color: #1a1a1a;
 }
 
-.outline:hover {
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.3);
-    color: #f4f4f4;
+.baseButton.primary:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #111111;
 }
 
-/* Secondary: base shape, stronger fill */
-.secondary {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #f4f4f4;
+/* Secondary: the standard button — raised neutral fill. Rests on the dimmer
+   surface so hover lifts to the brighter one. */
+.baseButton.secondary {
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-tertiary);
 }
 
-.secondary:hover {
-    background: rgba(255, 255, 255, 0.18);
-    border-color: rgba(255, 255, 255, 0.24);
-    color: #ffffff;
+.baseButton.secondary:hover {
+    background: var(--surface-primary);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: var(--text-primary);
 }
 
-/* Ghost: base shape, fill + border only on hover */
-.ghost {
-    background: transparent;
-    border: 1px solid  #2B2B2B;
-    color: #8d8d8d;
+/* Tertiary: low-emphasis — no fill/border until hover. Text matches the other
+   tiers (--text-primary); only the surface signals the hierarchy. */
+.baseButton.tertiary {
+    background: var(--surface-tertiary);
+    border: 1px solid transparent;
+    color: var(--text-tertiary);
 }
 
-.ghost:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
+.baseButton.tertiary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: transparent;
+    color: var(--text-primary);
 }
 
-.ghostIcon {
-    border: 1px solid #2e2e2e;
-    background-color: #2b2b2b;
-    color: #8d8d8d;
-}
-
-.ghostIcon:hover {
-    background-color: #3b3b3b;
-    border-color: #2e2e2e;
-    color: #d2d2d2;
-}
-
-.link {
+/* Link: inline text link (special, not a weight tier). */
+.baseButton.link {
     background: transparent;
     border-color: transparent;
     color: #7ab8ff;
@@ -127,31 +127,14 @@
     border-radius: 0;
 }
 
-.link:hover {
+.baseButton.link:hover {
     background: transparent;
     border-color: transparent;
     color: #a3cfff;
 }
 
-.white {
-    background: #ffffff;
-    color: #374151;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    padding: 0 1rem;
-    min-height: 36px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    transition: all 0.2s ease;
-}
-
-.white:hover {
-    background: #f9fafb;
-    color: #111827;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
 .sizeSm {
-    min-height: 32px;
+    /* height floors at the base 34px; sm only tightens horizontal padding + type */
     padding: 0 0.75rem;
     font-size: 13px;
 }
@@ -164,7 +147,7 @@
 
 /* Square icon button, keeps base border-radius */
 .iconSize {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
 }

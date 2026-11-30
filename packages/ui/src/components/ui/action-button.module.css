@@ -1,0 +1,38 @@
+/* Figma ActionBtn: a 42px bordered disc. Normal → transparent with a #484848
+   ring; Hover → #1a1a1a fill with a #3a3a3a ring; Pressed/open → #1a1a1a fill
+   with a brighter #7b7b7b ring. The glyph brightens alongside the ring. */
+.btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #484848;
+  background: transparent;
+  color: #919191;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:hover {
+  background: #1a1a1a;
+  border-color: #3a3a3a;
+  color: #cfcfcf;
+}
+
+.btn:focus-visible {
+  outline: none;
+  border-color: #7b7b7b;
+  color: #e5e5e5;
+}
+
+.btn:active,
+.pressed {
+  background: #1a1a1a;
+  border-color: #7b7b7b;
+  color: #e5e5e5;
+}

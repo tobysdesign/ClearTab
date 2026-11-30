@@ -18,7 +18,7 @@
 .blocker {
   position: absolute;
   inset: 7px;
-  z-index: 40;
+  z-index: var(--z-modal-backdrop);
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
@@ -40,7 +40,7 @@
 
 .dropIndicator {
   position: fixed;
-  z-index: 100000;
+  z-index: var(--z-overlay-raised);
   pointer-events: none;
   opacity: 0;
   border-radius: 12px;

@@ -7,6 +7,7 @@ import { CloseIcon } from "@/components/icons"
 import styles from './dialog.module.css'
 
 import { cn } from "@/lib/utils"
+import { useOverlayOpen } from "../../lib/overlay-open"
 
 const Dialog = DialogPrimitive.Root
 
@@ -31,22 +32,29 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(styles.content, className)}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className={styles.closeBtn}>
-        <CloseIcon size={16} className="text-gray-500" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-))
+>(({ className, children, ...props }, ref) => {
+  // DialogContent only mounts while the dialog is open (Radix unmounts the
+  // portal on close), so raise the overlay flag for its lifetime — this lifts
+  // any popover/tooltip inside the dialog to the menu/tooltip tier, above the
+  // modal surface. See useOverlayOpen + the z-index scale in globals.css.
+  useOverlayOpen(true)
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(styles.content, className)}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close className={styles.closeBtn}>
+          <CloseIcon size={16} className="text-gray-500" />
+          <span className="sr-only">Close</span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({

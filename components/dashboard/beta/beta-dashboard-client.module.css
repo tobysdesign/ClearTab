@@ -6,7 +6,7 @@
   position: fixed;
   top: 16px;
   right: 16px;
-  z-index: 1000;
+  z-index: var(--z-overlay-menu);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -32,12 +32,19 @@
   font-size: 11px;
 }
 
+/* No keyboard on mobile: hide the Esc shortcut hint on the Close button. */
+@media (max-width: 767px) {
+  .editCloseKbd {
+    display: none;
+  }
+}
+
 .editInstructions {
   position: fixed;
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1000;
+  z-index: var(--z-overlay-menu);
   display: flex;
   align-items: center;
   gap: 16px;

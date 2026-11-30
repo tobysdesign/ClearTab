@@ -1,0 +1,158 @@
+.page {
+  /* body has overflow:hidden (for the dashboard), so the page is its own
+     scroll container. */
+  height: 100vh;
+  overflow-y: auto;
+  background: #0a0a0b;
+  color: var(--text-primary, #f4f4f5);
+  padding: 48px 32px 96px;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.sub {
+  color: var(--text-tertiary, #8d8d8d);
+  margin: 0 0 40px;
+  font-size: 14px;
+}
+
+.section {
+  margin-bottom: 32px;
+  max-width: 920px;
+}
+
+.heading {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary, #8d8d8d);
+  margin: 0 0 14px;
+}
+
+.note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #d4d4d8);
+  max-width: 640px;
+  margin: 0 0 16px;
+}
+
+/* Surfaces: the real app container backgrounds, so you can see how a transparent
+   button picks up each one. */
+.surfaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 260px;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.surfaceRow {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.surfaceName {
+  font-size: 11px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--text-secondary, #d4d4d8);
+}
+
+.surfaceModal {
+  background: #141416;
+}
+
+.surfaceWidget {
+  /* Same gradient as .widget-background::before (at full opacity for clarity). */
+  background: linear-gradient(180deg, rgb(19, 19, 19) 4%, rgb(23, 21, 21) 100%);
+}
+
+.surfaceApp {
+  background: #0a0a0b;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: flex-start;
+  background: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--text-secondary, #d4d4d8);
+}
+
+/* Measured specs under each button */
+.spec {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  margin: 2px 0 0;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.spec > div {
+  display: contents;
+}
+
+.spec dt {
+  color: var(--text-tertiary, #8d8d8d);
+  text-align: right;
+}
+
+.spec dd {
+  margin: 0;
+  color: var(--text-primary, #f4f4f5);
+}
+
+/* Token swatches */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary, #d4d4d8);
+}
+
+.chip {
+  width: 40px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}

@@ -22,8 +22,9 @@
 }
 
 .popoverContent {
-    /* layout: above dock panels (99999) such as Settings */
-    z-index: 100001;
+    /* Ground menu band by default; flips to the overlay band while a sheet /
+       dock panel is open — see --z-adaptive-menu in app/globals.css. */
+    z-index: var(--z-adaptive-menu);
 
     /* box model */
     width: auto;

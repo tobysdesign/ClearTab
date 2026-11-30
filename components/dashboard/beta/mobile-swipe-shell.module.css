@@ -1,0 +1,190 @@
+/* Full-screen mobile shell: a horizontal scroll-snap pager (content panes) with
+   a fixed dock reserved below it. Local accent used by the dock + resize handle. */
+.shell {
+  --mobile-accent: #ff4f6a;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-ground);
+  display: flex;
+  flex-direction: column;
+  /* --background is an HSL triplet, so wrap it in hsl(); fallback keeps it opaque. */
+  background-color: #0a0a0b;
+  background-color: hsl(var(--background));
+}
+
+/* The swipe track. One slot per page, snapping one slot at a time. Vertical
+   overflow is hidden here because each pane manages its own vertical layout. */
+.track {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Reserves the fixed/portaled dock's footprint at the bottom of the shell column
+   so pane content isn't hidden behind it. Height = dock padding (8 top + 8 bottom)
+   + pill (8 pad + 42 button + 8 pad = 58) + safe area = 74px + safe area. */
+.dockSpacer {
+  flex: 0 0 auto;
+  height: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+.slot {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  /* Force one slot per swipe so a fast flick can't skip a pane (or fly onto a
+     launch position by accident). */
+  scroll-snap-stop: always;
+  overflow: hidden;
+}
+
+.paneGroup {
+  height: 100%;
+  /* 24px side gutters (Figma); 10px top/bottom. */
+  padding: 10px 24px;
+  gap: 0;
+}
+
+/* A nested split already sits inside a padded pane, so it adds no padding of
+   its own — otherwise the inner widgets double-inset and the dividers read as
+   uneven against the outer ones. */
+.innerPaneGroup {
+  height: 100%;
+  padding: 0;
+  gap: 0;
+}
+
+/* Each half of a pane scrolls its own content. */
+.panel {
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.panel > * {
+  height: 100%;
+}
+
+/* --- Resize divider (from Figma): a full-width #323235 hairline with a centered
+   #2b2b2b dots grip pill. z-index keeps it above the panels; the grip pill is a
+   real 40px element so it always renders (a bare hairline was too thin to see).
+   The hairline brightens to the accent while dragging. --- */
+.resizeHandle {
+  position: relative;
+  z-index: var(--z-ground-sticky);
+  height: 22px;
+  /* Breathing room between the divider and the widgets above/below it. */
+  margin: 8px 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+/* The full-width hairline the grip sits on (a real element, not ::before, which
+   would collide with the global [data-panel-resize-handle-id]::before hitbox). */
+.resizeLine {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 1px;
+  background: #323235;
+  transition: background 0.16s ease;
+  z-index: 0;
+}
+
+.resizeHandle[data-resize-handle-state='drag'] .resizeLine {
+  background: var(--mobile-accent, #ff4f6a);
+}
+
+/* The grip pill. 4 dots at rest; grows into up/down chevrons while dragging. */
+.resizeGrip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #2b2b2b;
+  box-shadow:
+    2.66px 1.77px 1.24px rgba(0, 0, 0, 0.18),
+    inset 0.887px 0.887px 0 rgba(0, 0, 0, 0.06),
+    inset 0.11px 0.11px 2.6px rgba(255, 255, 255, 0.14);
+  transition: height 0.16s ease;
+}
+
+.gripDots {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dot {
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* Chevron state (shown while hovering/dragging): an up stack over a down stack,
+   split by the accent hairline running through the pill's middle. */
+.gripChevrons {
+  display: none;
+}
+
+.chevStack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.chevStack > :last-child {
+  margin-top: -10px;
+}
+
+/* Chevron state on focus (tapping/focusing the handle) OR drag. Not :hover — on
+   touch it sticks after release. The custom chevron grip is the focus indicator,
+   so suppress the default outline. */
+.resizeHandle:focus {
+  outline: none;
+}
+
+.resizeHandle:focus .resizeGrip,
+.resizeHandle[data-resize-handle-state='drag'] .resizeGrip {
+  /* Pressed pill matches the Figma proportions (~40×100 stadium). */
+  height: 100px;
+}
+
+.resizeHandle:focus .gripDots,
+.resizeHandle[data-resize-handle-state='drag'] .gripDots {
+  display: none;
+}
+
+.resizeHandle:focus .gripChevrons,
+.resizeHandle[data-resize-handle-state='drag'] .gripChevrons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding: 9px 0;
+  box-sizing: border-box;
+}

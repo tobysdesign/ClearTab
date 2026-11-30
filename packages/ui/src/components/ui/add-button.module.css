@@ -1,5 +1,25 @@
+/* The "+" add button shares the Figma ActionBtn stroke: a #484848 ring that
+   brightens on hover/press. The repeated class raises specificity enough to
+   override the base ghost-icon (tertiary) border without !important. */
+.addButton.addButton.addButton {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid #484848;
+  border-radius: 50%;
+  background: transparent;
+  color: #919191;
+}
 
+.addButton.addButton.addButton:hover {
+  border-color: #3a3a3a;
+  background: #1a1a1a;
+  color: #cfcfcf;
+}
 
-.icon {
-  @apply h-4 w-4;
+.addButton.addButton.addButton:active {
+  border-color: #7b7b7b;
+  background: #1a1a1a;
+  color: #e5e5e5;
 }

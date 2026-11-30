@@ -1,0 +1,89 @@
+/* Full-viewport mobile modal, styled like the app's DockPanel modals: a #141416
+   card with rounded corners, border and shadow. It fills the screen above the
+   bottom nav dock (which stays visible/tappable on top at z 100001). Children
+   stay mounted while closed (hidden) to keep editors warm. */
+/* Backdrop wash behind the card, matching the DockPanel modals' overlay colour.
+   pointer-events: auto so it blocks interaction/scroll with the content behind. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay-backdrop);
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: auto;
+  transition: opacity 0.2s ease;
+}
+
+.scrimClosed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scrimOpen {
+  opacity: 1;
+}
+
+.sheet {
+  position: fixed;
+  top: 120px;
+  left: 10px;
+  right: 10px;
+  /* Leave the bottom nav dock visible: pill (58) + 8+8 padding + safe area, plus
+     an 8px gap. Matches .dockSpacer in the mobile shell. */
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  box-shadow:
+    0 30px 60px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #fff;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+
+.closed {
+  transform: translateY(12px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.open {
+  transform: none;
+  opacity: 1;
+}
+
+/* Header — matches the DockPanel modals' header (title left, actions + Close right). */
+.header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f4f4f5;
+  margin: 0;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Body — fills the rest; its content manages its own scrolling. */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

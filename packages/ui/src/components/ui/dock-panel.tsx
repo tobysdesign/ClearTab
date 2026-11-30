@@ -4,6 +4,7 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
+import { useOverlayOpen } from '../../lib/overlay-open'
 import styles from './dock-panel.module.css'
 
 type Placement = 'top' | 'bottom' | 'left' | 'right'
@@ -32,6 +33,14 @@ interface DockPanelProps {
    * Used when the content is expensive to build (e.g. a Quill editor) so opening
    * is instant after the first time. Defaults to false (unmount on close). */
   keepMounted?: boolean
+  /** For top/bottom placement, align the panel to its trigger (clamped into the
+   * viewport) instead of centering it on the viewport. Dock-triggered panels
+   * leave this off -- the dock sits center-bottom, so viewport-centering reads
+   * as growing out of it. A popover triggered from an arbitrary widget (e.g. a
+   * task row) turns it ON so the panel stays attached to what was clicked rather
+   * than jumping to screen center. Mirrors what left/right placement already do
+   * on the vertical axis. Defaults to false. */
+  anchorToTrigger?: boolean
 }
 
 /** Broadcast whenever any DockPanel opens, so every other open one closes --
@@ -107,6 +116,7 @@ export function DockPanel({
   className,
   preferredPlacement,
   keepMounted = false,
+  anchorToTrigger = false,
 }: DockPanelProps) {
   // Grow away from the dock by default; an explicit prop always wins.
   const effectivePlacement = preferredPlacement ?? dockAwayPlacement()
@@ -117,6 +127,9 @@ export function DockPanel({
     [anchorEl, anchorSelector],
   )
   const [anchorRect, setAnchorRect] = React.useState<DOMRect | null>(null)
+  // The trigger's own corner rounding, so the spotlight hole (see the scrim
+  // below) matches the trigger's shape instead of being a bare rectangle.
+  const [anchorRadius, setAnchorRadius] = React.useState<string>('0px')
   const [viewport, setViewport] = React.useState({ w: 0, h: 0 })
   const [panelSize, setPanelSize] = React.useState({ w: 0, h: 0 })
   const [placement, setPlacement] = React.useState<Placement>(effectivePlacement)
@@ -125,6 +138,10 @@ export function DockPanel({
   // we only mount the portal after the first commit.
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => setMounted(true), [])
+  // Raise the global overlay flag while open so popovers/tooltips spawned from
+  // the panel (e.g. the task sheet's due-by date picker) resolve to the overlay
+  // z-index band rather than the ground band (see useOverlayOpen).
+  useOverlayOpen(isOpen)
   const panelRef = React.useRef<HTMLDivElement>(null)
   const panelId = React.useId()
   const onCloseRef = React.useRef(onClose)
@@ -146,6 +163,7 @@ export function DockPanel({
       const vw = window.innerWidth
       const vh = window.innerHeight
       setAnchorRect(a)
+      if (el instanceof Element) setAnchorRadius(getComputedStyle(el).borderRadius || '0px')
       setViewport({ w: vw, h: vh })
       const panel = panelRef.current
       if (panel) {
@@ -203,6 +221,29 @@ export function DockPanel({
     }
   }, [isOpen, resolveAnchor, panelId])
 
+  // Lock scrolling of the page behind the panel while it's open. The panel is
+  // anchored to its trigger and doesn't follow scroll, so letting the page move
+  // would drift it (and its spotlight) away from the trigger -- noticeable on a
+  // long list or on mobile. We block wheel/touch that start outside the panel
+  // rather than toggling overflow on the body, since the real scroller varies
+  // (a grid container here, the body elsewhere); the panel's own overflow still
+  // scrolls because those events originate inside it.
+  React.useEffect(() => {
+    if (!isOpen) return
+    const blockOutside = (e: Event) => {
+      const panel = panelRef.current
+      if (panel && e.target instanceof Node && panel.contains(e.target)) return
+      e.preventDefault()
+    }
+    const opts = { passive: false, capture: true } as const
+    window.addEventListener('wheel', blockOutside, opts)
+    window.addEventListener('touchmove', blockOutside, opts)
+    return () => {
+      window.removeEventListener('wheel', blockOutside, true)
+      window.removeEventListener('touchmove', blockOutside, true)
+    }
+  }, [isOpen])
+
   if (typeof document === 'undefined' || !mounted) return null
 
   // Derive the positioner placement, the tail, and the scale-in origin from the
@@ -221,16 +262,28 @@ export function DockPanel({
     const centerY = anchorRect.top + anchorRect.height / 2
 
     if (placement === 'top' || placement === 'bottom') {
-      // The panel is centered on the viewport, so position the tail (relative
-      // to the panel's own left edge) under the trigger, clamped to stay
-      // attached when the trigger is far from the viewport's horizontal center.
-      const panelLeft = viewport.w / 2 - panelSize.w / 2
+      // Where the panel's left edge lands. By default the panel centers on the
+      // viewport (matching the dock, which sits center-bottom) and only the tail
+      // slides under the trigger. With anchorToTrigger the panel instead aligns
+      // to the trigger's center -- clamped into the viewport like the left/right
+      // placements clamp vertically -- so a popover grown from an arbitrary
+      // widget stays attached to it rather than jumping to screen center.
+      let panelLeft: number
+      if (anchorToTrigger) {
+        const desiredLeft = centerX - panelSize.w / 2
+        panelLeft = Math.max(VIEWPORT_PAD, Math.min(desiredLeft, viewport.w - VIEWPORT_PAD - panelSize.w))
+        positionerStyle.left = `${panelLeft}px`
+      } else {
+        panelLeft = viewport.w / 2 - panelSize.w / 2
+        positionerStyle.left = '50%'
+        positionerStyle.transform = 'translateX(-50%)'
+      }
+      // Tail position (relative to the panel's own left edge) under the trigger,
+      // clamped to stay attached when the trigger is near the panel's corners.
       const tailX = panelSize.w
         ? Math.max(TAIL_INSET, Math.min(centerX - panelLeft, panelSize.w - TAIL_INSET))
         : centerX - panelLeft
       const tailLeft = `${tailX}px`
-      positionerStyle.left = '50%'
-      positionerStyle.transform = 'translateX(-50%)'
       tailStyle.left = tailLeft
       if (placement === 'top') {
         positionerStyle.bottom = `calc(100vh - ${anchorRect.top}px + ${GAP}px)`
@@ -268,17 +321,43 @@ export function DockPanel({
 
   /* A cosmetic scrim that slightly dims the content behind the panel. It never
      captures pointer events (see .scrim), so the panel stays a non-blocking
-     popover: clicking outside still closes it. */
-  const scrim = (
-    <motion.div
-      key="dock-scrim"
-      className={styles.scrim}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-    />
-  )
+     popover: clicking outside still closes it.
+
+     Dock-triggered panels use a uniform wash over the whole viewport. A
+     contextual popover (anchorToTrigger) instead "spotlights" its trigger: a
+     box sized to the trigger paints the same wash OUTWARD via a large
+     box-shadow, leaving the trigger itself as a clear hole so the selected item
+     stays at full brightness and reads as lifted above the dim. This is
+     geometry, not z-index, so it works wherever the trigger sits in the DOM --
+     no fighting the stacking contexts that the dashboard's transforms/opacity
+     create around a task row. */
+  const scrim =
+    anchorToTrigger && anchorRect ? (
+      <motion.div
+        key="dock-scrim"
+        className={styles.scrimSpotlight}
+        style={{
+          top: anchorRect.top,
+          left: anchorRect.left,
+          width: anchorRect.width,
+          height: anchorRect.height,
+          borderRadius: anchorRadius,
+        }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      />
+    ) : (
+      <motion.div
+        key="dock-scrim"
+        className={styles.scrim}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      />
+    )
 
   const transition = { duration: 0.18, ease: [0.16, 1, 0.3, 1] as const }
 

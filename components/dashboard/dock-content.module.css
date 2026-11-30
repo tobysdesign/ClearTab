@@ -119,6 +119,10 @@
   .container > button:first-child {
     display: none !important;
   }
+  /* No keyboard on mobile: hide the Enter/return hint on the Done button. */
+  .doneKbd {
+    display: none;
+  }
 }
 
 .shortcutsIcon {

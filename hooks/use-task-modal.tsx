@@ -3,6 +3,7 @@
 import React, {
   useState,
   useMemo,
+  useRef,
   createContext,
   useContext,
   useEffect,
@@ -13,6 +14,9 @@ import { apiFetch } from "@/lib/api-fetch";
 
 interface TaskModalContextValue {
   setActiveTaskId: (id: string | null) => void;
+  /** Open a task we already hold in full (e.g. a list row) so the editor shows
+   * instantly; the by-id fetch then revalidates it in the background. */
+  openTask: (task: Task) => void;
   setNewTaskText: (text: string | null) => void;
   activeTask: Task | undefined | null;
   activeTaskId: string | null;
@@ -64,10 +68,17 @@ export function TaskModalProvider({ children }: TaskModalProviderProps) {
   // Fetch individual task data when activeTaskId changes
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [isLoadingTask, setIsLoadingTask] = useState(false);
+  // Latest activeTask, readable inside the fetch effect without a stale closure.
+  // When the caller already handed us the full task (openTask, from the list row
+  // which carries every field), we show it instantly and revalidate silently --
+  // no loading flash, no blanking -- instead of waiting on the by-id fetch.
+  const activeTaskRef = useRef<Task | null>(null);
+  activeTaskRef.current = activeTask;
 
   useEffect(() => {
     const fetchTask = async (taskId: string) => {
-      setIsLoadingTask(true);
+      const seeded = activeTaskRef.current?.id === taskId;
+      if (!seeded) setIsLoadingTask(true);
       try {
         console.log("Fetching task with ID:", taskId);
         // Fetch single task instead of all tasks for better performance
@@ -75,14 +86,14 @@ export function TaskModalProvider({ children }: TaskModalProviderProps) {
         if (response.ok) {
           const data = await response.json();
           console.log("Task from API:", data.data);
-          setActiveTask(data.data || null);
-        } else {
+          if (data.data || !seeded) setActiveTask(data.data || null);
+        } else if (!seeded) {
           console.error("Failed to fetch task");
           setActiveTask(null);
         }
       } catch (error) {
         console.error("Error fetching task:", error);
-        setActiveTask(null);
+        if (!seeded) setActiveTask(null);
       } finally {
         setIsLoadingTask(false);
       }
@@ -205,9 +216,18 @@ export function TaskModalProvider({ children }: TaskModalProviderProps) {
     setIsLoadingTask(false);
   };
 
+  // Open a task we already hold in full: seed it (ref + state) so the editor
+  // paints with real data immediately, then the fetch effect revalidates it.
+  const openTask = useCallback((task: Task) => {
+    activeTaskRef.current = task;
+    setActiveTask(task);
+    setActiveTaskId(task.id);
+  }, []);
+
   const contextValue = useMemo(
     () => ({
       setActiveTaskId,
+      openTask,
       setNewTaskText,
       activeTask: isCreatingNew ? null : activeTask,
       activeTaskId,

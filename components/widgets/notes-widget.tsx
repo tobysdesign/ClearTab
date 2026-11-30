@@ -11,6 +11,9 @@ import React, {
 // import { Input } from "@/components/ui/input";
 
 import { AddButton, Button } from "@cleartab/ui";
+import { AddIcon } from "@/components/icons";
+import { ActionButton } from "@/components/ui/action-button";
+import { MobileSheet } from "../ui/mobile-sheet";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import type { Note } from "@/shared/schema";
@@ -34,7 +37,6 @@ import { cn } from "@/lib/utils";
 import { SimpleDropdown, SimpleDropdownItem } from "@cleartab/ui";
 import { useToast } from "@cleartab/ui";
 import { toast as sonnerToast } from "sonner";
-import { MoreActionsIcon, ChevronLeftIcon } from "@/components/icons";
 import { useChatContext } from "@/hooks/use-chat-context";
 import { useIsStacked } from "@/hooks/use-stacked-layout";
 import { usePreferences, PREFERENCES_QUERY_KEY, type Preferences } from "@/hooks/use-preferences";
@@ -377,6 +379,33 @@ type PendingDeleteOperation = {
   toastId: string | number;
   timeout: ReturnType<typeof setTimeout>;
 };
+
+/**
+ * Wraps the note editor so it renders inline on desktop, but as a full-viewport
+ * modal on mobile (via MobileSheet) instead of replacing the list or anchoring a
+ * popover. Module-level (stable identity) so wrapping the editor never remounts
+ * the Quill instance.
+ */
+function NoteEditorFrame({
+  asSheet,
+  isOpen,
+  onClose,
+  children,
+}: {
+  asSheet: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  if (!asSheet) return <>{children}</>;
+  // hideHeader: the note's own editor header carries the Close button (next to
+  // the actions menu). onClose still drives the click-outside backdrop.
+  return (
+    <MobileSheet isOpen={isOpen} onClose={onClose} hideHeader className={notesStyles.noteSheet}>
+      {children}
+    </MobileSheet>
+  );
+}
 
 export function NotesWidget() {
   const {
@@ -1263,6 +1292,15 @@ export function NotesWidget() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  // Tapping the mobile nav dock closes the editor modal (then the dock navigates).
+  useEffect(() => {
+    const close = () => {
+      if (isStacked && stackedView === "editor") showList();
+    };
+    window.addEventListener("cleartab:close-mobile-sheets", close);
+    return () => window.removeEventListener("cleartab:close-mobile-sheets", close);
+  }, [isStacked, stackedView, showList]);
+
   const openNote = useCallback(
     (note: Note) => {
       handleSelectNote(note);
@@ -1326,6 +1364,42 @@ export function NotesWidget() {
     };
   }, []);
 
+  // The "⋮" actions menu (Make tasks with AI / Delete / meta). Lives in the editor
+  // header on desktop and in the sheet footer on mobile (Figma), so it is defined
+  // once here and placed by the layout below.
+  const actionsDropdown = (
+    <SimpleDropdown
+      trigger={(open) => (
+        <ActionButton variant="more" active={open} aria-label="More actions" />
+      )}
+      align={isStacked ? "left" : "right"}
+      direction={isStacked ? "up" : "down"}
+    >
+      <SimpleDropdownItem onClick={handleMakeTasksWithAi}>
+        Make tasks with AI
+      </SimpleDropdownItem>
+      <SimpleDropdownItem onClick={handleDeleteActiveNote} disabled={isNewNote}>
+        Delete
+      </SimpleDropdownItem>
+      <div className={notesStyles.noteMetaMenu}>
+        {activeNoteDates.created ? (
+          <>
+            <div className={notesStyles.noteMetaRow}>
+              <span className={notesStyles.noteMetaLabel}>Created</span>
+              <span>{activeNoteDates.created}</span>
+            </div>
+            <div className={notesStyles.noteMetaRow}>
+              <span className={notesStyles.noteMetaLabel}>Modified</span>
+              <span>{activeNoteDates.modified}</span>
+            </div>
+          </>
+        ) : (
+          <div className={notesStyles.noteMetaRow}>Not saved yet</div>
+        )}
+      </div>
+    </SimpleDropdown>
+  );
+
   return (
     <WidgetContainer className="notes-widget" data-widget="notes">
       <link rel="stylesheet" href="/styles/quill-custom.css" />
@@ -1334,7 +1408,7 @@ export function NotesWidget() {
         collapsed={isCollapsed}
         onToggleCollapse={handleToggleCollapse}
         onWidthChange={setPanelWidth}
-        stackedView={isStacked ? stackedView : undefined}
+        stackedView={isStacked ? "list" : undefined}
         syncedWidth={syncedSidebarWidth}
         onWidthCommit={persistSidebarWidth}
       >
@@ -1397,7 +1471,17 @@ export function NotesWidget() {
                         note,
                       });
                     }
-                    return rows.map(({ key, isDraft, isDraftActive, note }) => {
+                    // Safety net: React throws on duplicate keys (e.g. a _clientKey that
+                    // collides with another note's id/clientKey, or a draft→saved twin the
+                    // targeted skip above missed). The draft is pushed first, so keeping the
+                    // first occurrence preserves the intended draft-wins-during-handoff order.
+                    const seenRowKeys = new Set<string>();
+                    const uniqueRows = rows.filter((r) => {
+                      if (seenRowKeys.has(r.key)) return false;
+                      seenRowKeys.add(r.key);
+                      return true;
+                    });
+                    return uniqueRows.map(({ key, isDraft, isDraftActive, note }) => {
                       const isActive =
                         !isDraft && activeNoteIdRef.current === note.id;
                       return (
@@ -1439,26 +1523,18 @@ export function NotesWidget() {
             )}
           </div>
         </div>
-        {/* Note Editor */}
+        {/* Note Editor — inline on desktop, a full-viewport modal on mobile */}
+        <NoteEditorFrame
+          asSheet={isStacked}
+          isOpen={stackedView === "editor"}
+          onClose={showList}
+        >
         <div className={notesStyles.notesEditorPanel}>
           {activeNote ? (
             <div className={notesStyles.notesContentPanel}>
               {/* Header with Title and Actions - Fixed */}
               <div className={notesStyles.notesEditorHeader}>
                 <div className={notesStyles.notesHeaderContent}>
-                  {isStacked && (
-                    <div className={notesStyles.notesBack}>
-                      <Button
-                        variant="ghost-icon"
-                        size="icon"
-                        tooltipLabel="All notes"
-                        aria-label="Back to all notes"
-                        onClick={showList}
-                      >
-                        <ChevronLeftIcon size={18} />
-                      </Button>
-                    </div>
-                  )}
                   {/* First line = heading. Enter drops into the body (Apple Notes pattern). */}
                   <div className={notesStyles.notesTitleSection}>
                     <div className={notesStyles.notesTitleContainer}>
@@ -1472,9 +1548,9 @@ export function NotesWidget() {
                         }}
                         tabIndex={3}
                         className={notesStyles.notesTitleInput}
-                        placeholder="New note"
+                        placeholder="Note title"
                         rows={1}
-                        wrap="off"
+                        wrap="soft"
                         value={displayTitle}
                         onChange={(e) => {
                           handleTitleChange(e);
@@ -1515,41 +1591,18 @@ export function NotesWidget() {
                       />
                     </div>
                   </div>
-                  {/* Actions Menu - Tab Index 3 */}
+                  {/* Desktop: the actions menu sits in the header. Mobile: just an
+                      X close here — the actions menu moves to the footer (Figma). */}
                   <div tabIndex={2} className={notesStyles.notesActions}>
-                    <SimpleDropdown
-                      trigger={
-                        <Button variant="ghost" size="icon" tooltipLabel="More actions" mini>
-                          <MoreActionsIcon size={16} />
-                        </Button>
-                      }
-                    >
-                      <SimpleDropdownItem onClick={handleMakeTasksWithAi}>
-                        Make tasks with AI
-                      </SimpleDropdownItem>
-                      <SimpleDropdownItem
-                        onClick={handleDeleteActiveNote}
-                        disabled={isNewNote}
-                      >
-                        Delete
-                      </SimpleDropdownItem>
-                      <div className={notesStyles.noteMetaMenu}>
-                        {activeNoteDates.created ? (
-                          <>
-                            <div className={notesStyles.noteMetaRow}>
-                              <span className={notesStyles.noteMetaLabel}>Created</span>
-                              <span>{activeNoteDates.created}</span>
-                            </div>
-                            <div className={notesStyles.noteMetaRow}>
-                              <span className={notesStyles.noteMetaLabel}>Modified</span>
-                              <span>{activeNoteDates.modified}</span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className={notesStyles.noteMetaRow}>Not saved yet</div>
-                        )}
-                      </div>
-                    </SimpleDropdown>
+                    {isStacked ? (
+                      <ActionButton
+                        variant="close"
+                        onClick={showList}
+                        aria-label="Close"
+                      />
+                    ) : (
+                      actionsDropdown
+                    )}
                   </div>
                 </div>
               </div>
@@ -1714,6 +1767,7 @@ export function NotesWidget() {
                     <DynamicQuillEditor
                       tabIndex={4}
                       key="stable-notes-editor" // Keep stable to prevent focus loss
+                      placeholder="Note contents"
                       value={activeNoteRef.current?.content || activeNote?.content}
                       onChange={(content) => {
                         // Just piggyback off Quill's onChange - don't interfere with editing
@@ -1741,6 +1795,26 @@ export function NotesWidget() {
                   );
                 })()}
               </div>
+              {/* Mobile footer: actions menu (left) + Done / Add note (right). */}
+              {isStacked && (
+                <div className={notesStyles.noteSheetFooter}>
+                  <div className={notesStyles.noteSheetFooterLeft}>
+                    {actionsDropdown}
+                  </div>
+                  <div className={notesStyles.noteSheetFooterRight}>
+                    <Button variant="primary" onClick={showList}>
+                      {isNewNote ? (
+                        <>
+                          <AddIcon size={18} />
+                          <span>Add note</span>
+                        </>
+                      ) : (
+                        <span>Done</span>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className={notesStyles.notesEmptyState}>
@@ -1750,6 +1824,7 @@ export function NotesWidget() {
             </div>
           )}
         </div>
+        </NoteEditorFrame>
       </ResizablePanels>
     </WidgetContainer>
   );

@@ -1,7 +1,8 @@
 .content {
-  /* Above DockPanel (99999) so buttons inside dock panels get tooltips too */
-  /* Above menus and popovers (100001) and dock panels (99999) */
-  z-index: 100002;
+  /* Ground tooltip band by default; flips to the overlay band (above a sheet /
+     dock panel and the menus on it) while one is open — see
+     --z-adaptive-tooltip in app/globals.css. */
+  z-index: var(--z-adaptive-tooltip);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -16,7 +17,15 @@
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   transform-origin: var(--radix-tooltip-content-transform-origin);
-  animation: tooltipIn 0.15s ease-out;
+  /* Same duration + easing as the trigger's `transition: all 0.15s ease` hover. */
+  animation: tooltipIn 0.15s ease;
+}
+
+/* For triggers that live in the overlay band regardless of whether a sheet is
+   open — e.g. the persistent dock, which sits at --z-dock (above ground). Their
+   tooltips must clear the dock, so they pin to the overlay-tooltip tier. */
+.overlayBand {
+  z-index: var(--z-overlay-tooltip);
 }
 
 @keyframes tooltipIn {
@@ -39,4 +48,11 @@
   font-size: 12px;
   font-weight: 500;
   color: #71717a;
+}
+
+/* Touch devices: no hover, so tooltips only get in the way (and can stick on tap). */
+@media (hover: none) and (pointer: coarse) {
+  .content {
+    display: none;
+  }
 }

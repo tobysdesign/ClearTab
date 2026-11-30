@@ -38,6 +38,7 @@ export { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent, TooltipShortc
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 export { DockIconButton } from "./components/ui/dock-icon-button";
 export { DockPanel } from "./components/ui/dock-panel";
+export { useOverlayOpen } from "./lib/overlay-open";
 export { ShinyAiButton } from "./components/ui/shiny-ai-button";
 
 // Heavy components - import individually when needed

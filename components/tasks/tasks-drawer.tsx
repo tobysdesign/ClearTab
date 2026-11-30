@@ -1,11 +1,19 @@
 'use client'
 
 import React from "react";
-import { DockPanel, SimpleDropdown, SimpleDropdownItem, Button } from "@cleartab/ui";
+import { DockPanel, SimpleDropdown, SimpleDropdownItem } from "@cleartab/ui";
+import { ActionButton } from "@/components/ui/action-button";
 import { EditTaskForm } from "@/components/widgets/edit-task-form";
+import { MobileSheet } from "../ui/mobile-sheet";
 import { useTaskModal } from "@/hooks/use-task-modal";
+import { useIsStacked } from "@/hooks/use-stacked-layout";
 import styles from "./tasks-drawer.module.css";
-import footerStyles from "../ui/modal-actions.module.css";
+
+// Set the popover anchor BEFORE paint (not in a post-paint effect), so the panel
+// -- and its spotlight cut-out -- is positioned on the first painted frame of an
+// open, instead of flashing at the previous anchor's spot for a beat first.
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export function TasksDrawer() {
   const {
@@ -19,6 +27,9 @@ export function TasksDrawer() {
     handleDeleteTask,
     handleCancelTask,
   } = useTaskModal();
+
+  // Mobile opens the editor as a full-viewport modal instead of an anchored popover.
+  const isStacked = useIsStacked();
 
   const isOpen = !!(activeTaskId || newTaskText !== null || isCreatingNew);
   const isEditing = !!(
@@ -51,7 +62,7 @@ export function TasksDrawer() {
   // after the first is instant. One EditTaskForm (stable key) re-targets each task.
   const [hasOpened, setHasOpened] = React.useState(false);
   const wasOpenRef = React.useRef(false);
-  React.useEffect(() => {
+  useIsoLayoutEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       setAnchorEl(lastPointerElRef.current);
       setHasOpened(true);
@@ -72,6 +83,56 @@ export function TasksDrawer() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, handleModalClose]);
 
+  // Tapping the mobile nav dock closes the task modal (then the dock navigates).
+  React.useEffect(() => {
+    if (!isStacked) return;
+    const close = () => handleModalClose();
+    window.addEventListener("cleartab:close-mobile-sheets", close);
+    return () => window.removeEventListener("cleartab:close-mobile-sheets", close);
+  }, [isStacked, handleModalClose]);
+
+  // Edit mode keeps the actions menu (Delete). Shared by the desktop header and
+  // the mobile sheet's header slot.
+  const deleteMenu = isEditing ? (
+    <SimpleDropdown
+      trigger={(open) => (
+        <ActionButton variant="more" active={open} aria-label="More actions" />
+      )}
+      align="left"
+      direction="up"
+    >
+      <SimpleDropdownItem onClick={handleDeleteTask}>Delete</SimpleDropdownItem>
+    </SimpleDropdown>
+  ) : null;
+
+  const formEl = (
+    <EditTaskForm
+      key="stable-task-form"
+      task={activeTask}
+      onClose={handleModalClose}
+      onSave={handleModalSave}
+      onCancel={handleCancelTask}
+      initialText={newTaskText || undefined}
+      isCreating={isCreatingNew}
+      isLoadingTask={isLoadingTask}
+      moreMenu={deleteMenu}
+    />
+  );
+
+  // Mobile: a full-viewport modal matching the app's other modals — MobileSheet
+  // provides the card chrome + title/Close header; the form scrolls below.
+  if (isStacked) {
+    return (
+      <MobileSheet
+        isOpen={isOpen}
+        onClose={handleModalClose}
+        hideHeader
+      >
+        {hasOpened && <div className={styles.taskSheetBody}>{formEl}</div>}
+      </MobileSheet>
+    );
+  }
+
   return (
     <DockPanel
       isOpen={isOpen}
@@ -79,54 +140,10 @@ export function TasksDrawer() {
       anchorEl={anchorEl}
       keepMounted
       preferredPlacement="bottom"
+      anchorToTrigger
       className={styles.taskPopover}
     >
-      {hasOpened && (
-        <>
-          <div className={styles.header}>
-            <h2 className={styles.title}>
-              {isEditing ? "Edit task" : "New task"}
-            </h2>
-            <div className={styles.headerActions}>
-              {/* Edit mode keeps the actions menu (Delete) in the header */}
-              {isEditing && (
-                <SimpleDropdown
-                  trigger={
-                    <Button variant="ghost-icon" size="icon" tooltipLabel="More actions" shortcut="⌘/.">
-                      ⋮
-                    </Button>
-                  }
-                  align="right"
-                >
-                  <SimpleDropdownItem onClick={handleDeleteTask}>
-                    Delete
-                  </SimpleDropdownItem>
-                </SimpleDropdown>
-              )}
-              <Button variant="ghost-icon" onClick={handleModalClose}>
-                <span>Close</span>
-                <kbd className={styles.escKey}>Esc</kbd>
-              </Button>
-            </div>
-          </div>
-          <EditTaskForm
-            key="stable-task-form"
-            task={activeTask}
-            onClose={handleModalClose}
-            onSave={handleModalSave}
-            onCancel={handleCancelTask}
-            initialText={newTaskText || undefined}
-            isCreating={isCreatingNew}
-            isLoadingTask={isLoadingTask}
-          />
-          <div className={footerStyles.footer}>
-            <Button onClick={handleModalClose}>
-              <span>Done</span>
-              <kbd className={footerStyles.kbd}>⌘⏎</kbd>
-            </Button>
-          </div>
-        </>
-      )}
+      {hasOpened && formEl}
     </DockPanel>
   );
 }

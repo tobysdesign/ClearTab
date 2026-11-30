@@ -387,7 +387,7 @@
 
 .widget-header {
     min-height: 52px;
-    padding: 14px 18px;
+    padding: 12px;
     width: 100%;
     display: flex;
     align-items: start;

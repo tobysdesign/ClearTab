@@ -12,7 +12,7 @@
   left: 0;
   right: 0;
   background: linear-gradient(to bottom, var(--shadow-color), transparent);
-  z-index: 10;
+  z-index: var(--z-ground-raised);
   pointer-events: none;
 }
 
@@ -22,6 +22,6 @@
   left: 0;
   right: 0;
   background: linear-gradient(to top, var(--shadow-color), transparent);
-  z-index: 10;
+  z-index: var(--z-ground-raised);
   pointer-events: none;
 }

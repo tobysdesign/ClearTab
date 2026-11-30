@@ -76,23 +76,23 @@
    add button stays pinned top-right. */
 .header {
     flex-wrap: nowrap;
-    align-items: start;
+    align-items: center;
 }
 
-.headerLeft {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    flex: 1 1 auto;
+/* Title (left) and actions (right) each take an equal flexible share so the
+   tab bar between them sits centered in the header. */
+.headerTitle {
+    flex: 1 1 0;
     min-width: 0;
 }
 
 .headerRight {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.5rem;
-    flex-shrink: 0;
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 /* Tasks Widget: Tab bar (Todo / Complete) */
@@ -101,6 +101,29 @@
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
+}
+
+/* Too narrow for title + tabs + add on one row: drop the tabs to their own
+   centered second line, keeping the title and the add button on the first. */
+@container (max-width: 250px) {
+    .header {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .headerTitle {
+        flex: 1 1 auto;
+    }
+
+    .headerRight {
+        flex: 0 0 auto;
+    }
+
+    .tabBar {
+        order: 3;
+        flex: 0 0 100%;
+        justify-content: center;
+    }
 }
 
 .tab {
@@ -284,13 +307,13 @@
     color: #909090;
 }
 
-/* Tasks Widget: Priority Indicator */
+/* Tasks Widget: Priority Indicator — outline blue, matching the Priority pill. */
 .taskPriorityIndicator {
     /* layout */
     flex-shrink: 0;
 
     /* visual */
-    color: #c57b93;
+    color: #466acd;
 }
 
 @keyframes tasksWidgetPulse {

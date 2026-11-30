@@ -43,7 +43,7 @@
 
 .cardContent {
   /* layout */
-  z-index: 10;
+  z-index: var(--z-ground-raised);
   display: flex;
   flex-direction: column;
   gap: 4px;

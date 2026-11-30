@@ -177,7 +177,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
+  z-index: var(--z-ground-raised);
   backdrop-filter: blur(2px);
 }
 

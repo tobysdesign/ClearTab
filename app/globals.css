@@ -2,12 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
+/* While any overlay (sheet / dock panel) is open, shared popovers and tooltips
+   resolve to the overlay band so they sit above the surface, not under it. The
+   flag is set on <html> by useOverlayOpen; the base tokens live in :root below.
+   [data-overlay-open] outranks :root, so this applies regardless of order. */
+:root[data-overlay-open] {
+  --z-adaptive-menu:    var(--z-overlay-menu);
+  --z-adaptive-tooltip: var(--z-overlay-tooltip);
+}
+
 /* ===========================================
    APP-SPECIFIC CSS ARCHITECTURE
    =========================================== */
 
 /* Application-specific design tokens */
 :root {
+  /* ─────────────────────────── Z-INDEX SCALE ───────────────────────────
+     Two bands stacked at opposite ends of a small range, so the quirks that
+     always accrue have room to grow between them without a six-digit arms race.
+
+     GROUND (0–9): the app itself — content and the tooltips that belong to it.
+     Nothing in this band is allowed to climb over the overlay band.
+     OVERLAY (10+): modals, sheets, the dock, and anything spawned from them,
+     each with its own menu + tooltip tier layered above the surface.
+
+     Shared, portaled popovers/menus/tooltips (Popover, SimpleDropdown, Tooltip,
+     the date pickers) can appear in EITHER band — a date picker opened from a
+     widget vs. one opened from inside a sheet — so they read the --z-adaptive-*
+     tokens below instead of a fixed value. */
+  --z-ground:           0;  /* dashboard / widget content — the floor */
+  --z-ground-raised:    1;  /* lifted widget chrome, resize grips */
+  --z-ground-sticky:    2;  /* sticky headers inside a scroll area */
+  --z-ground-menu:      3;  /* a widget's own dropdown / popover */
+  --z-ground-tooltip:   9;  /* tooltips over ground — top of the band, still < overlay */
+
+  --z-overlay-backdrop: 10; /* scrim behind a non-blocking sheet / dock panel */
+  --z-overlay:          11; /* mobile sheet / dock panel surface (grows from a trigger) */
+  --z-overlay-raised:   12; /* lifted sheet chrome (floating close button, etc.) */
+  --z-dock:             13; /* persistent dock — above sheets, below blocking modals */
+  --z-modal-backdrop:   14; /* scrim behind a BLOCKING modal — covers the dock */
+  --z-modal:            15; /* blocking modal surface (AI chat, dialog, loading splash) */
+  --z-overlay-menu:     16; /* dropdown / popover / date picker — above sheets AND modals */
+  --z-overlay-tooltip:  17; /* app tooltip + quill bubble — above menus */
+  --z-toast:            18; /* always on top */
+
+  /* Adaptive tokens: ground by default… */
+  --z-adaptive-menu:    var(--z-ground-menu);
+  --z-adaptive-tooltip: var(--z-ground-tooltip);
+
   /* spacing scale */
   --space-1: 0.25rem;
   /* 3px */
@@ -59,6 +101,18 @@
   --foreground: var(--color-foreground);
   --card: var(--color-card);
   --card-foreground: var(--color-card-foreground);
+
+  /* --- Button/surface design system (hierarchy tokens: primary > secondary >
+     tertiary). Every button/card/input references these instead of ad-hoc hexes. */
+  --text-primary: #f4f4f5;
+  --text-secondary: #d4d4d8;
+  --text-tertiary: #8d8d8d;
+  --surface-primary: #323235;
+  --surface-secondary: #262628;
+  --surface-tertiary: transparent;
+  /* DS border token — named -subtle so it does NOT collide with shadcn's
+     `--border` (an HSL triplet consumed as `hsl(var(--border))`). */
+  --border-subtle: rgba(255, 255, 255, 0.1);
   --popover: var(--color-popover);
   --popover-foreground: var(--color-popover-foreground);
   --primary: var(--color-primary);
@@ -168,7 +222,7 @@ select {
   /* layout */
   position: fixed;
   /* Above the widgets, just below the dock (z-index 50) */
-  z-index: 45;
+  z-index: var(--z-ground-menu);
 
   /* box model */
   width: 150px;
@@ -199,7 +253,7 @@ select {
 .dock-container {
   /* layout */
   position: absolute;
-  z-index: 50;
+  z-index: var(--z-dock);
 
   /* box model */
   width: fit-content;
@@ -357,7 +411,7 @@ select {
   padding: 1rem;
   padding-bottom: 0;
   background-color: #151515;
-  z-index: 10;
+  z-index: var(--z-ground-raised);
 }
 
 [data-widget="notes"] .notes-header-content {
@@ -741,9 +795,10 @@ textarea::placeholder {
   font-style: italic;
 }
 
-/* Panel resize handle styles */
+/* Panel resize handle styles. Handles style their own background (grid:
+   beta-adaptive-grid.module.css; mobile shell: mobile-swipe-shell.module.css) —
+   `position: relative` here only so the hitbox pseudo-element below is anchored. */
 [data-panel-resize-handle-id] {
-  background-color: rgba(75, 75, 75, 0.5) !important;
   transition: background-color 0.2s ease;
   position: relative;
 }
@@ -756,20 +811,16 @@ textarea::placeholder {
   z-index: 1;
 }
 
-[data-panel-resize-handle-id]:hover {
-  background-color: #ff4f4f !important;
-}
-
 .task-important-switch[data-state="unchecked"]>span {
   background-color: #4d4949;
 }
 
-/* Target resizable panels and dividers that might be pink */
+/* Legacy guard for third-party divider class names (none are currently applied;
+   react-resizable-panels handles are intentionally NOT included here so they keep
+   their own component styling). */
 .resizable-handle,
 .resize-bar,
 .panel-divider,
-[data-panel-resize-handle-enabled],
-[data-panel-resize-handle-id],
 .bg-border.hover\:bg-primary,
 .cursor-col-resize {
   border-color: transparent !important;
@@ -830,7 +881,7 @@ textarea::placeholder {
       rgb(39 39 39) 0%,
       rgb(33 33 33 / 0%) 50%);
   position: absolute;
-  z-index: 100;
+  z-index: var(--z-ground-sticky);
   backdrop-filter: blur(6px);
   width: 100%;
   padding-bottom: 24px;
@@ -903,4 +954,10 @@ body.dragging *:not(input):not(textarea):not([contenteditable="true"]) {
     "wght" 100,
     "GRAD" 0,
     "opsz" 24;
+}
+
+/* The Tasks widget is a size container so its header can reflow (tabs drop to a
+   second centered line) when the widget gets narrow. See tasks-widget.module.css. */
+.tasks-widget {
+  container-type: inline-size;
 }

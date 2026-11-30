@@ -18,7 +18,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import tasksStyles from "./tasks-widget.module.css";
 
 import { ClientOnly } from "@cleartab/ui";
-import { CloseIcon, LabelImportantIcon } from "@/components/icons";
+import { CloseIcon, LabelImportantOutlineIcon } from "@/components/icons";
 
 import { formatDateSmart } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
@@ -141,7 +141,7 @@ function getInitialCachedTasks(): Task[] {
 
 export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
   const {
-    setActiveTaskId,
+    openTask,
     setNewTaskText,
     activeTask,
     registerTaskUpdateCallback,
@@ -398,14 +398,14 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
         setTasks((prev) => [newTask, ...prev]);
 
         // Open the new task in the modal
-        setActiveTaskId(newTask.id);
+        openTask(newTask);
 
         return newTask;
       } catch (error) {
         throw error;
       }
     },
-    [setActiveTaskId],
+    [openTask],
   );
 
   const handleTaskStatusChange = useCallback(
@@ -455,10 +455,10 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
 
   function handleAddTask() {
     console.log("[PERF] handleAddTask clicked at:", Date.now());
-    // Open modal immediately without creating task server-side
-    // Task will be created on first save in the form
-    // Use a space character instead of empty string to trigger drawer opening
-    setNewTaskText(" ");
+    // Open modal immediately without creating task server-side. The drawer opens
+    // on newTaskText !== null, so an empty string works — a space would seed the
+    // title/description with a space and hide their placeholders.
+    setNewTaskText("");
     console.log("[PERF] setNewTaskText called at:", Date.now());
   }
 
@@ -533,7 +533,7 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
             {nextTask ? (
               <span
                 className={tasksStyles.tasksMiniTitle}
-                onClick={() => setActiveTaskId(nextTask.id)}
+                onClick={() => openTask(nextTask)}
               >
                 {nextTask.title || "Untitled Task"}
               </span>
@@ -555,29 +555,28 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
       {/* Header: title + tabs sit on one row when they fit; the tabs wrap to a
           second line when the widget is too narrow. Add button stays on the right. */}
       <div className={cn("widget-header", tasksStyles.header)}>
-        <div className={tasksStyles.headerLeft}>
-          <h2 className="widget-title">Tasks</h2>
-          {/* Rendered from a list so future label-driven tabs can slot in. */}
-          <div className={tasksStyles.tabBar} role="tablist" aria-label="Task filter">
-            {([
-              { id: "todo", label: "Todo" },
-              { id: "complete", label: "Complete" },
-            ] as const).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                className={cn(
-                  tasksStyles.tab,
-                  activeTab === tab.id && tasksStyles.tabActive,
-                )}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        <h2 className={cn("widget-title", tasksStyles.headerTitle)}>Tasks</h2>
+        {/* Centered between the title and the add button. Rendered from a list so
+            future label-driven tabs can slot in. */}
+        <div className={tasksStyles.tabBar} role="tablist" aria-label="Task filter">
+          {([
+            { id: "todo", label: "Todo" },
+            { id: "complete", label: "Complete" },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={cn(
+                tasksStyles.tab,
+                activeTab === tab.id && tasksStyles.tabActive,
+              )}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
         <div className={tasksStyles.headerRight}>
           {addedNotice && (
@@ -660,13 +659,13 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
                               scale: isCompleting ? 0.9 : 1,
                             }}
                             // Exit: after the ~1s pause, drop downward behind the other
-                            // rows (lower z-index) toward the bottom, with a little spring.
+                            // rows (lower z-index) toward the bottom.
                             exit={{
                               scale: 0.9,
                               y: 160,
                               opacity: 0,
                               zIndex: 0,
-                              transition: { type: "spring", stiffness: 420, damping: 30 },
+                              transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
                             }}
                             whileHover={isCompleting ? undefined : { x: 2 }}
                             transition={{
@@ -677,9 +676,9 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
                               scale: { duration: 0.45, ease: [0.16, 1, 0.3, 1] },
                             }}
                             onClick={() => {
-                              console.log("Setting active task ID:", task.id);
-                              console.log("Full task object:", task);
-                              setActiveTaskId(task.id);
+                              // Seed the editor with the row's full task so it
+                              // opens instantly; the modal revalidates in the background.
+                              openTask(task);
                             }}
                             className={cn(
                               "widget-list-item widget-list-item--tasks",
@@ -725,7 +724,7 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
                                   </span>
                                 )}
                                 {task.isHighPriority && (
-                                  <LabelImportantIcon
+                                  <LabelImportantOutlineIcon
                                     size={16}
                                     className={tasksStyles.taskPriorityIndicator}
                                   />

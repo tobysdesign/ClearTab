@@ -8,6 +8,8 @@ import { DragIcon } from '@/components/icons'
 import { DraggableGlyphIcon } from '@/components/icons/dock-icons'
 import { BetaDockContent } from './beta-dock-content'
 import { BetaAdaptiveGrid } from './beta-adaptive-grid'
+import { MobileSwipeShell } from './mobile-swipe-shell'
+import { useIsStacked } from '@/hooks/use-stacked-layout'
 import dynamic from 'next/dynamic'
 
 const KeyboardShortcutsModal = dynamic(
@@ -78,6 +80,9 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
     [editingEnabled]
   )
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false)
+  // Narrow/touch widths get the full-screen swipe shell instead of the
+  // draggable dock + grid (see the early return below).
+  const isStacked = useIsStacked()
 
   const {
     presetLayout,
@@ -359,6 +364,13 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
 
   const isVertical = position === 'left' || position === 'right'
 
+  // Mobile: replace the draggable dock + adaptive grid with a full-screen swipe
+  // shell (Notes <-> Tasks, swiping on to open AI / Settings). Demo + landing
+  // surfaces (layoutOverride) keep the grid so their graphics are unaffected.
+  if (isStacked && !layoutOverride) {
+    return <MobileSwipeShell notes={notes} tasks={tasks} />
+  }
+
   return (
     <div ref={containerRef} className="dashboard-container">
       <PieGuide
@@ -455,7 +467,7 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
             className="dock-container"
             animate={controls}
             initial={getRestingPosition(position)}
-            style={{ position: 'fixed', top: 0, left: 0, zIndex: 50 }}
+            style={{ position: 'fixed', top: 0, left: 0, zIndex: 'var(--z-dock)' }}
           >
             <div
               className={cn(

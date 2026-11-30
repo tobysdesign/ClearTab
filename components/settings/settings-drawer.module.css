@@ -1,6 +1,7 @@
 .drawerContent {
     width: 960px;
-    max-width: calc(100vw - 48px);
+    /* 10px side gutters on mobile, matching the notes/tasks sheet. */
+    max-width: calc(100vw - 20px);
     height: 80vh;
     display: flex;
     flex-direction: column;
@@ -220,7 +221,7 @@
     position: absolute;
     top: 14px;
     right: 14px;
-    z-index: 100;
+    z-index: var(--z-overlay-raised);
     display: inline-flex;
     align-items: center;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -235,6 +236,13 @@
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.14);
     color: rgba(255, 255, 255, 0.7);
+}
+
+/* No keyboard on mobile: hide the Esc shortcut hint on the Close button. */
+@media (max-width: 767px) {
+    .escKey {
+        display: none;
+    }
 }
 
 .sections {

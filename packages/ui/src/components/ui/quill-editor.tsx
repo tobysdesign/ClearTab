@@ -22,7 +22,7 @@ export function QuillEditor({
   value,
   onChange,
   className,
-  placeholder = "Start writing...",
+  placeholder = "Enter note details",
   editable = true,
   onOpenAiChat,
   onCreateTask,

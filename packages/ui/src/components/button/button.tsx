@@ -9,15 +9,21 @@ import { cn } from "@/lib/utils";
 const buttonVariants = cva(styles.baseButton, {
   variants: {
     variant: {
-      default: null,
+      // Hierarchy tiers — the system. Every button is baseButton + one of these.
+      primary: styles.primary,
+      secondary: styles.secondary,
+      tertiary: styles.tertiary,
+      // Semantic flags (used alongside a tier's intent).
       destructive: styles.destructive,
       success: styles.success,
-      outline: styles.outline,
-      secondary: styles.secondary,
-      ghost: styles.ghost,
-      "ghost-icon": styles.ghostIcon,
       link: styles.link,
-      white: styles.white,
+      // Legacy names kept for back-compat, aliased onto the tiers so existing
+      // call sites converge without edits. Prefer primary/secondary/tertiary.
+      default: styles.secondary,
+      outline: styles.secondary,
+      ghost: styles.tertiary,
+      "ghost-icon": styles.tertiary,
+      white: styles.primary,
     },
     size: {
       default: null,

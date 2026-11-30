@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Input } from './input'
 import { Button } from '../button/button'
 import { cn } from '@/lib/utils'
+import { useOverlayOpen } from '../../lib/overlay-open'
 import styles from './mini-ai-chat.module.css'
 interface MiniMessage {
   role: 'user' | 'assistant'
@@ -34,6 +35,9 @@ export function MiniAiChat({
   const [thinkingContent, setThinkingContent] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  // Blocking modal (covers the dock) — raise the overlay flag while open so any
+  // popover/tooltip inside it lands above the modal surface (see z-index scale).
+  useOverlayOpen(isOpen)
 
   // Initialize with selected text context
   useEffect(() => {
@@ -58,14 +62,14 @@ export function MiniAiChat({
         position: 'fixed' as const,
         left: Math.min(position.x, window.innerWidth - 400),
         top: Math.min(position.y + 20, window.innerHeight - 400),
-        zIndex: 10000
+        zIndex: 'var(--z-modal)'
       }
     : {
         position: 'fixed' as const,
         top: '50%',
         left: '50%',
         transform: 'translate(-50%, -50%)',
-        zIndex: 10000
+        zIndex: 'var(--z-modal)'
       }
 
   const handleSendMessage = async () => {

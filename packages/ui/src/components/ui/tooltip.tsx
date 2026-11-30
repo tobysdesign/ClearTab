@@ -9,7 +9,9 @@ import styles from './tooltip.module.css'
 // One app-wide provider (app/providers.tsx) so moving between buttons skips
 // the delay once any tooltip has opened. Components shouldn't add their own.
 function TooltipProvider({
-  delayDuration = 250,
+  // Open in step with the trigger's own hover transition (0.15s) rather than a
+  // beat later, so the label and the hover state animate together.
+  delayDuration = 0,
   skipDelayDuration = 400,
   // Tooltips are plain labels (pointer-events: none), so close as soon as the
   // pointer leaves the trigger instead of waiting for it to reach the content.
@@ -32,15 +34,20 @@ const TooltipTrigger = TooltipPrimitive.Trigger
 
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, sideOffset = 6, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content> & {
+    /** Pin to the overlay-tooltip band (above the dock / an open sheet) for
+     * triggers that live in the overlay band regardless of sheet state, e.g.
+     * the persistent dock. Default 'ground' uses the adaptive band. */
+    band?: 'ground' | 'overlay'
+  }
+>(({ className, sideOffset = 6, band = 'ground', children, ...props }, ref) => (
   // Portaled so tooltips escape widget overflow/transform clipping (e.g. the
   // recorder's 3D flip container).
   <TooltipPrimitive.Portal>
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      className={cn(styles.content, className)}
+      className={cn(styles.content, band === 'overlay' && styles.overlayBand, className)}
       {...props}
     >
       {children}

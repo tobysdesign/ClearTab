@@ -2,6 +2,7 @@
 
 // Icons replaced with ASCII placeholders
 import React, { useEffect, useState, useTransition } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import type { Task } from '@/shared/schema'
 import { useDebounce } from '@/hooks/use-debounce'
 import dynamic from 'next/dynamic'
@@ -11,14 +12,36 @@ import { EMPTY_QUILL_CONTENT, type QuillDelta } from '@/shared/schema'
 const creatingForms = new Set<string>();
 
 // Removed Popover components and formatDateSmart as they're no longer needed
-import { DatePicker } from '@/components/ui/date-picker'
 import { TaskEditor } from '@/components/ui/task-editor'
-import { FormField, FormRow, PriorityToggle } from '@/components/ui/form-field'
-import { CheckboxField } from '@/components/ui/form-buttons'
+import { PriorityPill } from '@/components/ui/priority-pill'
+import { DueByPill } from '@/components/ui/due-by-pill'
+import { ActionButton } from '@/components/ui/action-button'
+import { AddIcon } from '@/components/icons'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useToast } from '@cleartab/ui'
 import styles from './edit-task-form.module.css'
+
+/** The checkbox glyph inside the Mark Complete / Incomplete buttons. The check
+ *  path draws in (complete) or out (incomplete) on hover via stroke-dashoffset —
+ *  direction is set by the parent button class. */
+function CompletionCheckbox() {
+  return (
+    <span className={styles.checkbox}>
+      <svg className={styles.checkmark} viewBox="0 0 12 9" fill="none" aria-hidden="true">
+        <path
+          d="M1 4.7L4.2 7.8L11 1"
+          pathLength={1}
+          stroke="currentColor"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  )
+}
 import { apiFetch } from '@/lib/api-fetch'
 // API functions for tasks
 async function updateTaskAPI(task: Partial<Task> & { id: string }): Promise<Task> {
@@ -80,6 +103,7 @@ interface EditTaskFormProps {
   initialText?: string; // Add prop for initial description from editor selection
   isCreating?: boolean;
   isLoadingTask?: boolean; // Add loading state prop
+  moreMenu?: React.ReactNode; // The "⋮" actions menu (Delete), shown bottom-left when editing
 }
 
 const taskSchema = z.object({
@@ -99,9 +123,11 @@ export function EditTaskForm({
   onCancel,
   initialText = '',
   isCreating = false,
-  isLoadingTask = false
+  isLoadingTask = false,
+  moreMenu,
 }: EditTaskFormProps) {
   const initialDescription = initialText;
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [lastSaveResult, setLastSaveResult] = useState<any>(null);
   const [localTitle, setLocalTitle] = useState<string>('');
@@ -445,117 +471,167 @@ export function EditTaskForm({
     scheduleBackgroundSave();
   };
 
-  // Check if the due date is in the past
-  const isDateInPast = (date: Date | null) => {
-    if (!date) return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dueDate = new Date(date);
-    dueDate.setHours(0, 0, 0, 0);
-    return dueDate < today;
+  // Toggle completion; marking complete raises a toast (matches the Figma).
+  const setCompleted = (value: boolean) => {
+    taskDataRef.current.isCompleted = value;
+    form.setValue('isCompleted', value, { shouldDirty: true });
+    handleFormChange(true);
+    if (value) {
+      toast({ title: 'Task marked complete!' });
+    }
   };
+
+  const isCompleted = form.watch('isCompleted');
 
   return (
     <div className={styles.formContainer}>
+      {/* X close floats top-right; the title starts at the top beside it (Figma). */}
+      <ActionButton
+        variant="close"
+        onClick={onClose}
+        aria-label="Close"
+        className={styles.closeButton}
+      />
+
       <div className={styles.formContent}>
         {isLoadingTask ? (
           <div className={styles.formFields}>
-            <FormField label="Title">
-              <div className={styles.skeletonField}></div>
-            </FormField>
-            <div className={styles.skeletonDateRow}>
-              <FormField label="Due by">
-                <div className={styles.skeletonDateField}></div>
-              </FormField>
-              <div className={styles.skeletonPriorityField}></div>
-            </div>
-            <FormField label="Description">
-              <div className={styles.skeletonEditor}></div>
-            </FormField>
+            <div className={styles.skeletonField}></div>
+            <div className={styles.skeletonEditor}></div>
           </div>
         ) : (
           <form className={styles.formFields}>
-            <FormField label="Title">
-              <input
-                type="text"
-                value={localTitle}
-                onChange={(e) => {
-                  const newTitle = e.target.value;
-                  setLocalTitle(newTitle);
-                  taskDataRef.current.title = newTitle;
-                  form.setValue('title', newTitle, { shouldDirty: false });
-                  handleFormChange(); // Schedule background save
-                }}
-                onBlur={() => {
-                  // Save immediately on blur
-                  if (backgroundSaveTimeoutRef.current) {
-                    clearTimeout(backgroundSaveTimeoutRef.current);
-                  }
-                  form.setValue('title', localTitle, { shouldDirty: true });
-                  onSubmit();
-                }}
-                placeholder="Enter task title"
-                className={styles.textInput}
-              />
-            </FormField>
-
-            <FormRow>
-              <FormField label="Due by">
-                <DatePicker
-                  date={form.watch('dueDate') || undefined}
-                  onSelect={(date) => {
-                    const newDate = date || null;
-                    taskDataRef.current.dueDate = newDate;
-                    form.setValue('dueDate', newDate, { shouldDirty: true });
-                    handleFormChange(true);
-                  }}
-                  placeholder="Select"
-                  className={styles.datePicker}
-                />
-              </FormField>
-
-              <PriorityToggle
-                checked={form.watch('isHighPriority')}
-                onChange={(checked) => {
-                  taskDataRef.current.isHighPriority = checked;
-                  form.setValue('isHighPriority', checked, { shouldDirty: true });
-                  handleFormChange(true);
-                }}
-              />
-            </FormRow>
-
-            <FormField label="Description">
-              <TaskEditor
-                key={`task-editor-${task?.id || 'new'}`}
-                initialContent={currentContent}
-                onChange={handleEditorChange}
-                onBlur={() => {
-                  // Save immediately on blur only for existing tasks
-                  if (backgroundSaveTimeoutRef.current) {
-                    clearTimeout(backgroundSaveTimeoutRef.current);
-                  }
-                  // Only save on blur if task exists, otherwise let background save handle it
-                  if (task?.id || createdTaskIdRef.current) {
-                    onSubmit();
-                  }
-                }}
-                placeholder="Describe the task..."
-                className={styles.taskEditor}
-              />
-            </FormField>
-
-            <CheckboxField
-              checked={form.watch('isCompleted')}
-              onChange={(checked) => {
-                taskDataRef.current.isCompleted = checked;
-                form.setValue('isCompleted', checked, { shouldDirty: true });
-                handleFormChange(true);
+            {/* A soft-wrapping, auto-growing textarea so a long title wraps
+                (several lines) like the Figma rather than scrolling on one line.
+                Enter drops into the description instead of adding a newline. */}
+            <textarea
+              ref={(el) => {
+                if (el) {
+                  el.style.height = 'auto';
+                  el.style.height = el.scrollHeight + 'px';
+                }
               }}
-              label="Mark complete"
+              rows={1}
+              wrap="soft"
+              value={localTitle}
+              onChange={(e) => {
+                const newTitle = e.target.value;
+                setLocalTitle(newTitle);
+                taskDataRef.current.title = newTitle;
+                form.setValue('title', newTitle, { shouldDirty: false });
+                const el = e.target as HTMLTextAreaElement;
+                el.style.height = 'auto';
+                el.style.height = el.scrollHeight + 'px';
+                handleFormChange(); // Schedule background save
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  const panel = (e.currentTarget as HTMLElement).closest(
+                    `.${styles.formContainer}`,
+                  );
+                  const editor = (panel ?? document).querySelector('.ql-editor') as HTMLElement | null;
+                  editor?.focus();
+                }
+              }}
+              onBlur={() => {
+                // Save immediately on blur
+                if (backgroundSaveTimeoutRef.current) {
+                  clearTimeout(backgroundSaveTimeoutRef.current);
+                }
+                form.setValue('title', localTitle, { shouldDirty: true });
+                onSubmit();
+              }}
+              placeholder="Task title"
+              className={styles.titleInput}
+            />
+
+            <TaskEditor
+              key={`task-editor-${task?.id || 'new'}`}
+              initialContent={currentContent}
+              onChange={handleEditorChange}
+              onBlur={() => {
+                // Save immediately on blur only for existing tasks
+                if (backgroundSaveTimeoutRef.current) {
+                  clearTimeout(backgroundSaveTimeoutRef.current);
+                }
+                // Only save on blur if task exists, otherwise let background save handle it
+                if (task?.id || createdTaskIdRef.current) {
+                  onSubmit();
+                }
+              }}
+              placeholder="Description of task"
+              className={styles.taskEditor}
             />
           </form>
         )}
       </div>
+
+      {/* Pills row (Priority + Due by), then the footer actions. */}
+      <div className={styles.bottomBar}>
+        <div className={styles.pillsRow}>
+          <PriorityPill
+            active={form.watch('isHighPriority')}
+            onChange={(active) => {
+              taskDataRef.current.isHighPriority = active;
+              form.setValue('isHighPriority', active, { shouldDirty: true });
+              handleFormChange(true);
+            }}
+          />
+          <DueByPill
+            date={form.watch('dueDate') || undefined}
+            onSelect={(date) => {
+              const newDate = date || null;
+              taskDataRef.current.dueDate = newDate;
+              form.setValue('dueDate', newDate, { shouldDirty: true });
+              handleFormChange(true);
+            }}
+          />
+        </div>
+
+        <div className={styles.footer}>
+          <div className={styles.footerLeft}>{moreMenu}</div>
+          <div className={styles.footerRight}>
+            {isCreating ? (
+              <button
+                type="button"
+                className={`${styles.footerBtn} ${styles.primaryBtn}`}
+                onClick={onClose}
+              >
+                <AddIcon size={18} />
+                <span>Add task</span>
+              </button>
+            ) : (
+              // One persistent button so the fill/border transition smoothly
+              // (CSS) and the label crossfades, rather than two buttons swapping.
+              <button
+                type="button"
+                className={`${styles.footerBtn} ${styles.completeToggle} ${
+                  isCompleted
+                    ? `${styles.tertiaryBtn} ${styles.markIncomplete}`
+                    : `${styles.primaryBtn} ${styles.markComplete}`
+                }`}
+                onClick={() => setCompleted(!isCompleted)}
+              >
+                <CompletionCheckbox />
+                <span className={styles.toggleLabel}>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={isCompleted ? 'incomplete' : 'complete'}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: 'easeOut' }}
+                    >
+                      {isCompleted ? 'Mark Incomplete' : 'Mark Complete'}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
-} 
+}

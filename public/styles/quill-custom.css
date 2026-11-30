@@ -12,7 +12,13 @@
     -webkit-backdrop-filter: blur(12px) !important;
     /* Add slight border for better definition */
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    z-index: 9999 !important;
+    /* This inner tooltip is position:fixed (set in quill-editor.tsx), so IT is
+       the element that actually stacks at the root — the .ql-bubble wrapper is
+       position:static and its z-index is inert. It's just a tooltip, so it rides
+       the adaptive band: ground (9) in the inline desktop notes editor, overlay
+       (15) when the editor is inside a sheet (mobile notes/tasks, desktop task
+       panel) so it clears the sheet. */
+    z-index: var(--z-adaptive-tooltip) !important;
 
     /* Spring show/hide. quill-editor.tsx bakes the arrow gap into `top`, so the
        transform is ours to animate. We keep the pill in the layout even when
@@ -73,6 +79,25 @@
     flex-wrap: nowrap !important;
 }
 
+/* On a phone the single-row pill (~411px of buttons) is wider than the
+   viewport, so it overflows the right edge and the touch-selection toolbar is
+   only half usable. Below 480px let the pill wrap to as many rows as it needs
+   and cap it to the viewport, so the whole toolbar stays on-screen. The JS
+   positioner measures offsetWidth/Height after this wrap, so centring and the
+   above/below flip still line up. The ql-formats groups stay intact (no wrap
+   inside a group) so a group never splits across rows. */
+@media (max-width: 480px) {
+    .ql-bubble .ql-tooltip {
+        max-width: calc(100vw - 20px) !important;
+    }
+    .ql-bubble .ql-tooltip .ql-toolbar {
+        flex-wrap: wrap !important;
+        white-space: normal !important;
+        justify-content: center !important;
+        row-gap: 2px !important;
+    }
+}
+
 /* Arrow should match */
 .ql-bubble .ql-tooltip-arrow {
     border-bottom-color: rgba(68, 68, 68, 0.8) !important;
@@ -90,7 +115,11 @@
    !important because this file loads before Quill's own quill.bubble.css — same reason the
    rules above use it. */
 .ql-bubble {
-    z-index: 20;
+    /* The bubble wrapper is portaled onto <body>. It's position:static, so this
+       z-index is largely inert (the inner fixed .ql-tooltip above does the real
+       stacking) — kept on the adaptive tooltip band for intent and in case the
+       wrapper ever becomes positioned. */
+    z-index: var(--z-adaptive-tooltip);
 }
 
 /* Icon buttons: even, comfortable tap targets with the glyph centred. */

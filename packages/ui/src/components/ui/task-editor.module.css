@@ -19,7 +19,8 @@
 }
 
 .taskEditorBase :global(.ql-editor) {
-    padding: 8px 12px; /* match the other modal inputs; keep text off the border */
+    /* Flush left with the borderless title (no left inset). */
+    padding: 8px 0;
     color: white;
     min-height: 120px;
     /* Scroll a long description inside the box instead of growing the popover. */
@@ -28,11 +29,17 @@
 }
 
 .taskEditorBase :global(.ql-editor.ql-blank::before) {
-    /* Match the other inputs' placeholder: same colour, aligned with the text
-       (the editor's 12px left padding), not hugging the border. */
+    /* Placeholder flush left with the title, not inset. */
     color: #999;
     font-style: normal;
-    left: 12px;
+    left: 0;
+}
+
+/* Reduce the big default list indent: drop the list's own left padding so the
+   markers sit flush with the body (the li keeps its 1.5em so text still hangs). */
+.taskEditorBase :global(.ql-editor ol),
+.taskEditorBase :global(.ql-editor ul) {
+    padding-left: 0;
 }
 
 .taskEditorBase :global(.ql-toolbar) {

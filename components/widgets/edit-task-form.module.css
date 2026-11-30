@@ -1,261 +1,226 @@
-.priorityContainer {
-    flex: 1;
-    display: flex;
-    align-items: flex-end;
-    height: 68px;
-}
-
-.priorityInner {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.fieldLabel {
-    display: block;
-}
-
-.textInput {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 8px 12px;
-    /* Shared popup/modal input: #202022 field, #2D2D2E border -> #4B4B4D on hover/focus */
-    background-color: #202022;
-    border: 1px solid #2D2D2E;
-    border-radius: 8px;
-    color: white;
-    font-family: "Inter", system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 1.4;
-    transition: border-color 0.2s ease;
-}
-
-.textInput::placeholder {
-    color:#999;
-}
-
-.textInput:hover,
-.textInput:focus {
-    outline: none;
-    border-color: #4B4B4D;
-}
-
-/* Date picker trigger, matched to the panel inputs */
-.formFields .datePicker {
-    background-color: #202022;
-    border: 1px solid #2D2D2E;
-    border-radius: 8px;
-    font-size: 14px;
-}
-
-.formFields .datePicker:hover,
-.formFields .datePicker:focus {
-    border-color: #4B4B4D;
-    box-shadow: none;
-}
-
-.dateInput {
-    width: 100%;
-    padding: 8px 12px;
-    padding-right: 2rem;
-    background-color: #202022;
-    border: 1px solid #2D2D2E;
-    border-radius: 8px;
-    color: white;
-    cursor: pointer;
-    font-family: "Inter", system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 1.4;
-    transition: border-color 0.2s ease;
-}
-
-.dateInput::placeholder {
-    color:#999;
-    font-style: italic;
-}
-
-.dateInput:hover,
-.dateInput:focus {
-    outline: none;
-    border-color: #4B4B4D;
-}
-
-.dateInputPast {
-    color: #666;
-}
-
 .formContainer {
-    display: block;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+/* X close floats at the top-right so the title can start at the very top. The
+   button's own chrome comes from ActionButton; this only positions it. */
+.closeButton {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
 }
 
 .formContent {
-    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .formFields {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 8px;
+    height: 100%;
 }
 
-.dateAndPriorityRow {
-    display: flex;
-    align-items: flex-end;
-    gap: 1rem;
+/* Borderless title (Figma: Inter Display SemiBold 20/1.2, #e2e2e2). It wraps as
+   a soft textarea; the right padding reserves room for the floating X close so
+   every line clears it (the Figma title is ~72% of the content width). */
+.titleInput {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    padding: 7px 88px 0 0;
+    color: #e2e2e2;
+    font-family: "Inter Display", "Inter", system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+    outline: none;
+    resize: none;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 
-.descriptionField {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+.titleInput::placeholder {
+    color: #6b6b6b;
+    font-weight: 600;
 }
 
+/* Borderless description editor, fills remaining height. */
 .taskEditor {
     width: 100%;
+    flex: 1 1 auto;
     min-height: 120px;
-    background-color: #202022;
-    border: 1px solid #2D2D2E;
-    border-radius: 8px;
-    overflow: hidden;
-    transition: border-color 0.2s ease;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow-y: auto;
 }
 
-.taskEditor:hover,
-.taskEditor:focus-within {
-    border-color: #4B4B4D;
+/* Bottom bar: pills row + footer actions, pinned under the scrolling body. */
+.bottomBar {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 12px;
 }
 
-.completedField {
+.pillsRow {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding-bottom: 1rem;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
-.fixedFooter {
-    padding: 1rem;
-    margin-top: 2rem;
-}
-
-.buttonColumn {
+.footer {
     display: flex;
-    flex-direction: row;
-    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.createButton {
-    background: white !important;
-    color: #1a1a1a !important;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-size: 14px;
-    font-weight: 500;
-    flex: 1;
-    cursor: pointer;
-    transition: all 0.2s ease;
+.footerLeft {
+    display: flex;
+    align-items: center;
 }
 
-.createButton:hover {
-    background: #f0f0f0 !important;
+.footerRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
 }
 
-.cancelButton {
-    background: transparent !important;
-    color: rgba(255, 255, 255, 0.6) !important;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.cancelButton:hover {
-    color: rgba(255, 255, 255, 0.8) !important;
-    background: rgba(255, 255, 255, 0.1) !important;
-}
-
-.doneButton {
-    background: white !important;
-    color: #1a1a1a !important;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-size: 14px;
-    font-weight: 500;
-    width: 100%;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.doneButton:hover {
-    background: #f0f0f0 !important;
-}
-
-.completedCheckbox {
-    width: 16px;
-    height: 16px;
-    border: 1px solid white;
-    border-radius: 50%;
+/* Footer action buttons (Figma: 16px label, 10px radius, 10/12 padding, 6px gap). */
+.footerBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
     background: transparent;
-    display: flex;
+    font-family: "Inter Display", "Inter", system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Primary (Add task / Mark Complete): light fill, dark text. */
+.primaryBtn {
+    background: #f0f0f0;
+    color: #1a1a1a;
+}
+
+.primaryBtn:hover {
+    background: #ffffff;
+}
+
+/* Tertiary (Mark Incomplete): bordered, muted label that brightens on hover. */
+.tertiaryBtn {
+    border-color: #474747;
+    color: #919191;
+}
+
+.tertiaryBtn:hover {
+    color: #f4f4f5;
+}
+
+/* Mark Complete / Mark Incomplete: fixed 170px width, content left-aligned. */
+.markComplete,
+.markIncomplete {
+    width: 170px;
+    justify-content: flex-start;
+}
+
+/* One persistent element toggles between the two: let the checkbox fill/border
+   ease along with the button's fill/border (from .footerBtn). */
+.completeToggle .checkbox {
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+/* Label wrapper for the crossfade (clips the small slide). */
+.toggleLabel {
+    display: inline-flex;
+    overflow: hidden;
+    line-height: 1;
+}
+
+/* Checkbox glyph inside the Mark Complete / Mark Incomplete buttons. Colour
+   follows the button label (currentColor). */
+.checkbox {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s ease;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+    flex-shrink: 0;
 }
 
-.completedCheckbox:hover {
-    border-color: rgba(255, 255, 255, 0.8);
+/* Mark Complete's box reads as an empty light checkbox. */
+.markComplete .checkbox {
+    background: #fafafa;
 }
 
-.completedCheckbox.checked {
-    background: transparent;
-    border-color: rgba(255, 255, 255, 0.4);
+.checkmark {
+    width: 11px;
+    height: 8px;
+    overflow: visible;
 }
 
-.completedCheckbox .checkmark {
-    width: 16px;
-    height: 16px;
-    stroke: rgba(255, 255, 255, 0.4);
+.checkmark path {
+    stroke-dasharray: 1;
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.5, 0, 0.5, 1),
+        opacity 0.6s cubic-bezier(0.5, 0, 0.5, 1);
 }
 
-.completedLabel {
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 14px;
-    cursor: pointer;
+/* Mark Complete: empty box; the check draws IN on hover (preview of completing). */
+.markComplete .checkmark path {
+    stroke-dashoffset: 1;
+    opacity: 0.25;
+}
+
+.markComplete:hover .checkmark path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+}
+
+/* Mark Incomplete: checked box; the check draws OUT on hover (preview of reopening). */
+.markIncomplete .checkmark path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+}
+
+.markIncomplete:hover .checkmark path {
+    stroke-dashoffset: 1;
+    opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checkmark path {
+        transition: none;
+    }
 }
 
 /* Skeleton loading states */
 .skeletonField {
-    width: 100%;
-    height: 32px;
-    background: linear-gradient(90deg, #2a2a2a 25%, #3a3a3a 50%, #2a2a2a 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-    border-radius: 6px;
-}
-
-.skeletonDateRow {
-    display: flex;
-    align-items: flex-end;
-    gap: 1rem;
-}
-
-.skeletonDateField {
-    width: 120px;
-    height: 32px;
-    background: linear-gradient(90deg, #2a2a2a 25%, #3a3a3a 50%, #2a2a2a 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-    border-radius: 6px;
-}
-
-.skeletonPriorityField {
-    width: 80px;
-    height: 32px;
+    width: 60%;
+    height: 24px;
     background: linear-gradient(90deg, #2a2a2a 25%, #3a3a3a 50%, #2a2a2a 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
@@ -277,19 +242,5 @@
     }
     100% {
         background-position: 200% 0;
-    }
-}
-
-/* Mobile responsive layout */
-@media (max-height: 650px) {
-
-    .dateAndPriorityRow {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
-    }
-
-    .taskEditor {
-        min-height: 60px; /* Reduce further for mobile */
     }
 }
