@@ -63,3 +63,12 @@ auth.json
 *.tar.gz
 extension.zip
 *storybook.log
+
+# Agent tooling: installed skill packages + local config (not app code)
+.agents/
+.claude/skills/
+skills-lock.json
+
+# Scratch design dumps
+netflix-design-system-DESIGN.md
+supabase-DESIGN.md
