@@ -4,7 +4,9 @@
   position: fixed;
   left: 0;
   right: 0;
-  z-index: var(--z-overlay-raised);
+  /* Above the dock (--z-dock) — the bar is editor chrome and must clear it,
+     otherwise its menus render behind the dock. */
+  z-index: var(--z-overlay-menu);
   display: flex;
   background: rgba(26, 26, 28, 0.94);
   backdrop-filter: blur(12px);
