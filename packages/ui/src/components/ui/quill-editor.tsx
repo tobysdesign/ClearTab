@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Quill from "quill";
 import "quill/dist/quill.bubble.css";
 import { cn } from "@/lib/utils";
+import { MobileFormatBar } from "./mobile-format-bar";
 
 interface QuillEditorProps {
   value?: any;
@@ -36,6 +37,8 @@ export function QuillEditor({
   // React won't remove it with the editor — track it and clean it up ourselves.
   const tooltipRootRef = useRef<HTMLElement | null>(null);
   const [selectedText, setSelectedText] = useState<string>("");
+  // Exposed so the mobile formatting bar can drive this same instance.
+  const [quillInstance, setQuillInstance] = useState<Quill | null>(null);
 
   // Store callbacks in refs to avoid reinitializing Quill on every callback change
   const onChangeRef = useRef(onChange);
@@ -78,8 +81,10 @@ export function QuillEditor({
           container: [
             ["askAi"], // Custom Ask AI button at start
             ["bold", "italic", "underline", "strike"],
+            // "Aa" heading picker (H1 / H2 / Paragraph) — styled in quill-custom.css.
+            [{ header: [1, 2, false] }],
+            [{ list: "bullet" }, { list: "ordered" }],
             ["blockquote", "code-block"],
-            [{ header: 1 }, { header: 2 }],
             ["clean"],
             ["createTask"], // Custom Create Task button at end
           ],
@@ -100,6 +105,7 @@ export function QuillEditor({
     });
 
     quillRef.current = quill;
+    setQuillInstance(quill);
 
     // Add custom button labels to toolbar after initialization
     const toolbar = editorRef.current.querySelector(".ql-toolbar");
@@ -253,6 +259,7 @@ export function QuillEditor({
       if (quillRef.current) {
         quillRef.current = null;
       }
+      setQuillInstance(null);
     };
   }, [placeholder, readOnly, editable]); // ✅ Removed onChange and onBlur from dependencies
 
@@ -299,6 +306,12 @@ export function QuillEditor({
   return (
     <div className={cn("relative", className)}>
       <div ref={editorRef} className="w-full" />
+      <MobileFormatBar
+        quill={quillInstance}
+        selectedText={selectedText}
+        onAskAi={onOpenAiChat}
+        onCreateTask={onCreateTask}
+      />
     </div>
   );
 }

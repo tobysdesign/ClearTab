@@ -177,3 +177,82 @@
     font-weight: 500 !important;
     white-space: nowrap !important;
 }
+
+/* ── "Aa" heading picker (Quill's { header: [1,2,false] } dropdown) ──
+   Relabel the trigger to a single "Aa" and the options to H1 / H2 / P, Notion
+   style, instead of Quill's default "Normal / Heading 1 / Heading 2" text. */
+.ql-bubble .ql-toolbar .ql-picker.ql-header {
+    width: auto !important;
+    height: 26px !important;
+    color: inherit !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-label {
+    display: inline-flex !important;
+    align-items: center !important;
+    height: 26px !important;
+    padding: 0 8px !important;
+    border: none !important;
+    border-radius: 7px !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-label:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+/* Always show "Aa" on the trigger, whatever the current block is, and hide
+   Quill's default label text + dropdown chevron svg. */
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-label::before {
+    content: "Aa" !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-label svg {
+    display: none !important;
+}
+/* Dropdown panel. */
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-options {
+    padding: 6px !important;
+    background: rgba(32, 32, 34, 0.98) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    min-width: 150px !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item {
+    display: block !important;
+    padding: 7px 12px !important;
+    border-radius: 8px !important;
+    color: #d4d4d4 !important;
+    white-space: nowrap !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item:hover,
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item.ql-selected {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+}
+/* Relabel each option; the no-value item is Paragraph. */
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item[data-value="1"]::before {
+    content: "Heading 1" !important;
+    font-size: 18px !important;
+    font-weight: 700 !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item[data-value="2"]::before {
+    content: "Heading 2" !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+}
+.ql-bubble .ql-toolbar .ql-picker.ql-header .ql-picker-item:not([data-value])::before {
+    content: "Paragraph" !important;
+    font-size: 14px !important;
+}
+
+/* Mobile: hide the auto bubble toolbar entirely. On phone widths the native OS
+   selection bar owns on-selection actions, and the MobileFormatBar (pinned above
+   the keyboard) owns formatting — so the bubble must not also pop up and stack on
+   the native bar. Matches the app's stacked breakpoint (max-width: 767px). */
+@media (max-width: 767px) {
+    .ql-bubble .ql-tooltip {
+        display: none !important;
+    }
+}

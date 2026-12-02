@@ -1,0 +1,142 @@
+/* Fixed formatting bar pinned above the on-screen keyboard (bottom is set inline
+   from visualViewport). Portaled to <body>, so it sits above the mobile sheet. */
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: var(--z-overlay-raised);
+  display: flex;
+  background: rgba(26, 26, 28, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* Horizontal scroll so the row never wraps or gets clipped on a narrow phone. */
+.scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #d4d4d4;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.btn:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+/* Keep B / I / U / S visually unambiguous even as single letters. */
+.btn b {
+  font-weight: 700;
+}
+.btn i {
+  font-style: italic;
+}
+.btn u {
+  text-decoration: underline;
+}
+.btn s {
+  text-decoration: line-through;
+}
+
+.sep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.askAi {
+  color: #a78bfa;
+  font-weight: 600;
+}
+
+.task {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.aa {
+  font-size: 16px;
+}
+
+/* ── Aa heading dropdown (opens upward, into the editor) ── */
+.headingWrap {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.headingMenu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 160px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(32, 32, 34, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.headingItem {
+  justify-content: flex-start;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.headingItem:first-child {
+  font-size: 20px;
+  font-weight: 700;
+}
+.headingItem:nth-child(2) {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}
