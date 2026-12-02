@@ -6,17 +6,19 @@ import type Quill from "quill";
 import styles from "./mobile-format-bar.module.css";
 
 /**
- * Fixed formatting bar for the mobile note/task editors. It coexists with the OS
- * native text-selection bar (which keeps clipboard + the Android AI actions)
- * instead of fighting it: the auto Quill bubble is hidden on mobile (see
- * quill-custom.css) and this bar is pinned just above the on-screen keyboard
- * while the editor is focused, so formatting is always reachable and never
- * stacks on the native bar.
+ * Fixed formatting bar for the mobile note/task editors. Coexists with the OS
+ * native text-selection bar (clipboard + Android AI actions): the auto Quill
+ * bubble is hidden on mobile (quill-custom.css) and this bar is pinned just
+ * above the keyboard while the editor is focused.
  *
- * Condensed to fit the narrowest phone: core formatting is always visible and
- * the rest lives under a "⋮" menu. Buttons preventDefault their *mousedown* (not
- * pointerdown — that eats the tap on Android) so a tap never blurs the editor or
- * drops the selection.
+ * Main tray is four grouped buttons, each opening a menu upward:
+ *   Aa  → Heading 1 / Heading 2 / Paragraph
+ *   B   → Bold / Italic / Underline / Strikethrough / Clear formatting
+ *   ☰   → Bullet list / Numbered list / Quote / Code block
+ *   AI  → (heading "Selected text") Ask AI / Create task
+ *
+ * Buttons preventDefault on mousedown (not pointerdown — that eats the tap on
+ * Android) so a tap never blurs the editor or drops the selection.
  */
 interface MobileFormatBarProps {
   quill: Quill | null;
@@ -27,7 +29,7 @@ interface MobileFormatBarProps {
 
 const MOBILE_QUERY = "(max-width: 767px)";
 type Formats = Record<string, unknown>;
-type OpenMenu = "heading" | "more" | null;
+type OpenMenu = "heading" | "text" | "blocks" | "ai" | null;
 
 export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: MobileFormatBarProps) {
   const [isMobile, setIsMobile] = useState(false);
@@ -49,7 +51,6 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // Show while the editor is focused; mirror its active formats for toggle state.
   useEffect(() => {
     if (!quill) return;
     const sync = () => {
@@ -68,7 +69,6 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
     };
   }, [quill]);
 
-  // Keep the bar just above the on-screen keyboard.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -84,7 +84,6 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
 
   if (!mounted || !isMobile || !quill || !visible || typeof document === "undefined") return null;
 
-  // Re-assert the selection Quill may have dropped, then run an edit on it.
   const withSelection = (fn: () => void) => {
     const r = quill.getSelection() || savedRange.current;
     if (r) quill.setSelection(r.index, r.length, "silent");
@@ -92,13 +91,9 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
     setFormats(quill.getFormat());
     setOpenMenu(null);
   };
-
   const toggle = (name: string, value: unknown = true) =>
     withSelection(() => quill.format(name, formats[name] === value ? false : value, "user"));
-
-  const setHeader = (value: 1 | 2 | false) =>
-    withSelection(() => quill.format("header", value, "user"));
-
+  const setHeader = (value: 1 | 2 | false) => withSelection(() => quill.format("header", value, "user"));
   const clearFmt = () =>
     withSelection(() => {
       const r = quill.getSelection();
@@ -107,25 +102,41 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
 
   const headerValue = formats.header as 1 | 2 | undefined;
   const aaLabel = headerValue === 1 ? "H1" : headerValue === 2 ? "H2" : "Aa";
+  const textActive = !!(formats.bold || formats.italic || formats.underline || formats.strike);
+  const blocksActive = !!(formats.list || formats.blockquote || formats["code-block"]);
 
-  // preventDefault on mousedown keeps focus/selection in the editor without
-  // eating the tap (unlike pointerdown/touchstart).
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+  const openOrClose = (m: Exclude<OpenMenu, null>) => setOpenMenu((cur) => (cur === m ? null : m));
 
-  const btn = (
+  const item = (
     key: string,
     label: React.ReactNode,
     onClick: () => void,
-    opts: { active?: boolean; className?: string; "aria-label"?: string } = {},
+    active = false,
+    className?: string,
   ) => (
     <button
       key={key}
       type="button"
-      className={cx(styles.btn, opts.active && styles.active, opts.className)}
+      className={cx(styles.item, active && styles.itemActive, className)}
       onMouseDown={keepFocus}
       onClick={onClick}
-      aria-pressed={opts.active}
-      aria-label={opts["aria-label"]}
+      aria-pressed={active}
+      role="menuitem"
+    >
+      {label}
+      {active && <span className={styles.check} aria-hidden>✓</span>}
+    </button>
+  );
+
+  const trigger = (m: Exclude<OpenMenu, null>, label: React.ReactNode, active: boolean, className?: string) => (
+    <button
+      type="button"
+      className={cx(styles.trigger, (openMenu === m || active) && styles.triggerActive, className)}
+      onMouseDown={keepFocus}
+      onClick={() => openOrClose(m)}
+      aria-haspopup="menu"
+      aria-expanded={openMenu === m}
     >
       {label}
     </button>
@@ -134,44 +145,54 @@ export function MobileFormatBar({ quill, selectedText, onAskAi, onCreateTask }: 
   const bar = (
     <div className={styles.bar} style={{ bottom }} role="toolbar" aria-label="Formatting">
       <div className={styles.row}>
-        {/* Aa heading menu */}
-        <div className={styles.menuWrap}>
-          {btn("aa", aaLabel, () => setOpenMenu((m) => (m === "heading" ? null : "heading")), {
-            active: openMenu === "heading",
-            className: styles.aa,
-            "aria-label": "Text style",
-          })}
+        {/* Headings */}
+        <div className={styles.group}>
+          {trigger("heading", aaLabel, !!headerValue, styles.aa)}
           {openMenu === "heading" && (
             <div className={styles.menu} role="menu">
-              {btn("h1", "Heading 1", () => setHeader(headerValue === 1 ? false : 1), { active: headerValue === 1, className: styles.menuItem })}
-              {btn("h2", "Heading 2", () => setHeader(headerValue === 2 ? false : 2), { active: headerValue === 2, className: styles.menuItem })}
-              {btn("p", "Paragraph", () => setHeader(false), { active: !headerValue, className: styles.menuItem })}
+              {item("h1", "Heading 1", () => setHeader(headerValue === 1 ? false : 1), headerValue === 1, styles.h1)}
+              {item("h2", "Heading 2", () => setHeader(headerValue === 2 ? false : 2), headerValue === 2, styles.h2)}
+              {item("p", "Paragraph", () => setHeader(false), !headerValue)}
             </div>
           )}
         </div>
 
-        <span className={styles.sep} aria-hidden />
-        {btn("bold", <b>B</b>, () => toggle("bold"), { active: !!formats.bold, "aria-label": "Bold" })}
-        {btn("italic", <i>I</i>, () => toggle("italic"), { active: !!formats.italic, "aria-label": "Italic" })}
-        {btn("underline", <u>U</u>, () => toggle("underline"), { active: !!formats.underline, "aria-label": "Underline" })}
-        {btn("strike", <s>S</s>, () => toggle("strike"), { active: !!formats.strike, "aria-label": "Strikethrough" })}
-        {btn("bullet", "•", () => toggle("list", "bullet"), { active: formats.list === "bullet", "aria-label": "Bulleted list" })}
+        {/* Text styles */}
+        <div className={styles.group}>
+          {trigger("text", <b>B</b>, textActive)}
+          {openMenu === "text" && (
+            <div className={styles.menu} role="menu">
+              {item("bold", <span><b>B</b>old</span>, () => toggle("bold"), !!formats.bold)}
+              {item("italic", <span><i>I</i>talic</span>, () => toggle("italic"), !!formats.italic)}
+              {item("underline", <span><u>U</u>nderline</span>, () => toggle("underline"), !!formats.underline)}
+              {item("strike", <span><s>S</s>trikethrough</span>, () => toggle("strike"), !!formats.strike)}
+              <span className={styles.divider} aria-hidden />
+              {item("clean", "Clear formatting", clearFmt)}
+            </div>
+          )}
+        </div>
 
-        <span className={styles.sep} aria-hidden />
-        {/* Overflow: the rest, condensed under one menu. */}
-        <div className={styles.menuWrap}>
-          {btn("more", "⋯", () => setOpenMenu((m) => (m === "more" ? null : "more")), {
-            active: openMenu === "more",
-            "aria-label": "More formatting",
-          })}
-          {openMenu === "more" && (
+        {/* Lists & blocks */}
+        <div className={styles.group}>
+          {trigger("blocks", "☰", blocksActive)}
+          {openMenu === "blocks" && (
             <div className={cx(styles.menu, styles.menuRight)} role="menu">
-              {btn("ordered", "Numbered list", () => toggle("list", "ordered"), { active: formats.list === "ordered", className: styles.menuItem })}
-              {btn("quote", "Quote", () => toggle("blockquote"), { active: !!formats.blockquote, className: styles.menuItem })}
-              {btn("code", "Code block", () => toggle("code-block"), { active: !!formats["code-block"], className: styles.menuItem })}
-              {btn("clean", "Clear formatting", clearFmt, { className: styles.menuItem })}
-              {onAskAi && btn("askai", "Ask AI", () => { setOpenMenu(null); selectedText && onAskAi(selectedText); }, { className: cx(styles.menuItem, styles.askAi) })}
-              {onCreateTask && btn("task", "Create task", () => { setOpenMenu(null); selectedText && onCreateTask(selectedText); }, { className: cx(styles.menuItem, styles.task) })}
+              {item("bullet", "Bulleted list", () => toggle("list", "bullet"), formats.list === "bullet")}
+              {item("ordered", "Numbered list", () => toggle("list", "ordered"), formats.list === "ordered")}
+              {item("quote", "Quote", () => toggle("blockquote"), !!formats.blockquote)}
+              {item("code", "Code block", () => toggle("code-block"), !!formats["code-block"])}
+            </div>
+          )}
+        </div>
+
+        {/* AI */}
+        <div className={styles.group}>
+          {trigger("ai", "AI", false, styles.ai)}
+          {openMenu === "ai" && (
+            <div className={cx(styles.menu, styles.menuRight)} role="menu">
+              <div className={styles.menuHeading}>Selected text</div>
+              {onAskAi && item("askai", "Ask AI", () => { setOpenMenu(null); selectedText && onAskAi(selectedText); })}
+              {onCreateTask && item("task", "Create task", () => { setOpenMenu(null); selectedText && onCreateTask(selectedText); })}
             </div>
           )}
         </div>
