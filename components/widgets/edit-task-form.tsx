@@ -505,6 +505,7 @@ export function EditTaskForm({
                 (several lines) like the Figma rather than scrolling on one line.
                 Enter drops into the description instead of adding a newline. */}
             <textarea
+              data-note-title
               ref={(el) => {
                 if (el) {
                   el.style.height = 'auto';

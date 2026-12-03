@@ -6,6 +6,12 @@ import "quill/dist/quill.bubble.css";
 import { cn } from "@/lib/utils";
 import { MobileFormatBar } from "./mobile-format-bar";
 
+// Register custom inline font sizes (in px) once, so the format bar's size menu
+// (Larger = 16px / Normal = default / Smaller = 11px) applies real sizes.
+const SizeStyle = Quill.import("attributors/style/size") as { whitelist: string[] };
+SizeStyle.whitelist = ["11px", "16px"];
+Quill.register(SizeStyle as never, true);
+
 interface QuillEditorProps {
   value?: any;
   onChange?: (content: any) => void;

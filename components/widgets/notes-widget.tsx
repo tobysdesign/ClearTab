@@ -1539,6 +1539,7 @@ export function NotesWidget() {
                   <div className={notesStyles.notesTitleSection}>
                     <div className={notesStyles.notesTitleContainer}>
                       <textarea
+                        data-note-title
                         ref={(el) => {
                           if (el) {
                             (titleInputRef as any).current = el;

@@ -133,9 +133,20 @@
 .item u { text-decoration: underline; }
 .item s { text-decoration: line-through; }
 
-/* Heading-size preview in the Aa menu. */
-.h1 { font-size: 20px; font-weight: 700; }
-.h2 { font-size: 17px; font-weight: 600; }
+/* Size preview in the Aa menu: Larger = 16px, Smaller = 11px. */
+.sLarger { font-size: 16px; }
+.sSmaller { font-size: 11px; }
+
+/* Title mode: "Whole note:" label next to the Ask AI action. */
+.wholeLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px 0 12px;
+  color: #8a8a8a;
+  font-size: 15px;
+  font-weight: 500;
+}
 
 .check {
   flex: 0 0 auto;
