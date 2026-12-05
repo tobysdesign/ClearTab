@@ -160,6 +160,29 @@ function makeLoadable() {
   log(`Moved ${moved} inline scripts to files`);
 }
 
+// On-device Whisper fetches the ONNX backend from /wasm/ (env.backends.onnx.wasm.wasmPaths
+// = '/wasm/' in lib/transcription/local.ts), but webpack also emits a copy of the same
+// ~21 MB .wasm into next/static/media/ that is never loaded. Drop that dead duplicate — but
+// only when the matching backend is confirmed under /wasm/, so a build can never ship with
+// no wasm at all.
+function dropDuplicateWasm() {
+  const mediaDir = path.join(DIST, "next", "static", "media");
+  const wasmDir = path.join(DIST, "wasm");
+  if (!fs.existsSync(mediaDir) || !fs.existsSync(wasmDir)) return;
+  const served = new Set(fs.readdirSync(wasmDir));
+  let freed = 0;
+  for (const name of fs.readdirSync(mediaDir)) {
+    if (!/^ort-wasm.*\.wasm$/.test(name)) continue;
+    // next/static/media/ort-wasm-….<hash>.wasm -> ort-wasm-….wasm (the /wasm/ name)
+    const canonical = name.replace(/\.[0-9a-f]{6,}\.wasm$/, ".wasm");
+    if (!served.has(canonical)) continue; // no runtime copy to fall back on: keep this one
+    const file = path.join(mediaDir, name);
+    freed += fs.statSync(file).size;
+    fs.rmSync(file);
+  }
+  if (freed) log(`Dropped ${(freed / 1024 / 1024).toFixed(1)} MB duplicate ONNX wasm (served from /wasm/)`);
+}
+
 function extensionId(publicKeyBase64) {
   const der = Buffer.from(publicKeyBase64, "base64");
   const hex = createHash("sha256").update(der).digest("hex").slice(0, 32);
@@ -236,6 +259,7 @@ function packageZip() {
 stage();
 build();
 makeLoadable();
+dropDuplicateWasm();
 const id = writeManifest();
 verify();
 if (zip) packageZip();
