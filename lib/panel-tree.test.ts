@@ -46,10 +46,10 @@ describe('preset to tree converters', () => {
     })
   })
 
-  it("minimalToTree uses a 75/25 top/bottom split instead of evenToTree's 60/40", () => {
+  it("minimalToTree splits 90/10 top-content over the mini utility strip (not evenToTree's 60/40)", () => {
     const tree = minimalToTree()
     if (tree.type !== 'split') throw new Error('expected split')
-    expect(tree.sizes).toEqual([75, 25])
+    expect(tree.sizes).toEqual([90, 10])
   })
 
   it('presetToTree dispatches to the matching converter', () => {
