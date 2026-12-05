@@ -4,12 +4,11 @@ import { z } from 'zod'
 import { action } from '@/lib/safe-action-client'
 import { v2 as cloudinary } from 'cloudinary'
 
-cloudinary.config({
-  cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
+// Credentials come from the CLOUDINARY_URL env var, which the SDK reads
+// automatically (cloudinary://<api_key>:<api_secret>@<cloud_name>). Don't pass
+// cloud_name/api_key/api_secret here: undefined values would overwrite the ones
+// parsed from CLOUDINARY_URL and break uploads.
+cloudinary.config({ secure: true });
 
 export const uploadImage = action
   .schema(z.instanceof(FormData))
