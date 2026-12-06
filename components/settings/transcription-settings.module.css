@@ -28,3 +28,83 @@
 .link:hover {
     color: white;
 }
+
+/* Engine picker: horizontal radio-choice cards (replaces the dropdown). Cards grow
+   to share the row evenly and wrap onto a second line when the panel is narrow. */
+.engineCards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.engineCard {
+    flex: 1 1 140px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    text-align: left;
+    background: #131313;
+    color: white;
+    border: 1px solid #4E4E4E;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.engineCard:hover:not(:disabled) {
+    background: #252525;
+    border-color: #6E6E6E;
+}
+
+.engineCard:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.engineCardSelected,
+.engineCardSelected:hover:not(:disabled) {
+    background: #1a1a1a;
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+.engineCardHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.engineRadio {
+    position: relative;
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    transition: border-color 0.2s ease;
+}
+
+.engineCardSelected .engineRadio {
+    border-color: white;
+}
+
+.engineCardSelected .engineRadio::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: white;
+}
+
+.engineCardTitle {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* Align the hint under the title, past the radio + its gap (14 + 8) */
+.engineCardSub {
+    margin-left: 22px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Button, Select, SelectItem, useToast } from "@cleartab/ui";
+import { Button, useToast } from "@cleartab/ui";
 import sharedStyles from "./settings-shared.module.css";
 import drawerStyles from "./settings-drawer.module.css";
 import styles from "./transcription-settings.module.css";
@@ -26,6 +26,13 @@ const ENGINE_CAPTIONS: Record<TranscriptionEngine, string> = {
   "local-multi":
     "Transcribes on this device in many languages. Larger download. Audio never leaves your computer.",
 };
+
+// Order mirrors the in-editor transcription dialog: on-device first, cloud last.
+const ENGINE_CARDS: { engine: TranscriptionEngine; title: string; hint: string }[] = [
+  { engine: "local-en", title: "English", hint: "on device · ~40MB" },
+  { engine: "local-multi", title: "Multilingual", hint: "on device · ~80MB" },
+  { engine: "gemini", title: "Gemini", hint: "cloud · API key" },
+];
 
 export const TranscriptionSettings = React.forwardRef<
   HTMLElement,
@@ -135,17 +142,36 @@ export const TranscriptionSettings = React.forwardRef<
       <div className={`${sharedStyles.innerCard} ${styles.form}`}>
         <div className={`${sharedStyles.field} ${sharedStyles.fieldAuto}`}>
           <span className={sharedStyles.label}>Transcription engine</span>
-          <Select
-            id="transcription-engine"
-            value={engine}
-            onValueChange={(val) => setEngine(val as TranscriptionEngine)}
-            className={sharedStyles.selectAuto}
-            disabled={loading}
+          <div
+            className={styles.engineCards}
+            role="radiogroup"
+            aria-label="Transcription engine"
           >
-            <SelectItem value="local-en">On device — English only</SelectItem>
-            <SelectItem value="local-multi">On device — Multilingual</SelectItem>
-            <SelectItem value="gemini">Gemini (cloud)</SelectItem>
-          </Select>
+            {ENGINE_CARDS.map((card) => {
+              const selected = engine === card.engine;
+              return (
+                <button
+                  key={card.engine}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={
+                    selected
+                      ? `${styles.engineCard} ${styles.engineCardSelected}`
+                      : styles.engineCard
+                  }
+                  onClick={() => setEngine(card.engine)}
+                  disabled={loading}
+                >
+                  <span className={styles.engineCardHead}>
+                    <span className={styles.engineRadio} aria-hidden="true" />
+                    <span className={styles.engineCardTitle}>{card.title}</span>
+                  </span>
+                  <span className={styles.engineCardSub}>{card.hint}</span>
+                </button>
+              );
+            })}
+          </div>
           <p className={styles.caption}>{ENGINE_CAPTIONS[engine]}</p>
         </div>
 
