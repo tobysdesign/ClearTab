@@ -10,16 +10,10 @@ interface Props {
   onCancel?: () => void
 }
 
-export const ENGINE_LABELS: Record<TranscriptionEngine, string> = {
-  gemini: "Gemini",
-  "local-en": "on-device English",
-  "local-multi": "on-device multilingual",
-}
-
 const OPTIONS: { engine: TranscriptionEngine; title: string; sub: string }[] = [
-  { engine: "gemini", title: "Gemini (cloud) — with API key", sub: "Speaker detection + long recordings, on your key." },
-  { engine: "local-en", title: "On device — English only", sub: "Private & free. One-time ~40MB download." },
-  { engine: "local-multi", title: "On device — Multilingual", sub: "Private & free. One-time ~80MB download." },
+  { engine: "local-en", title: "English on device (free)", sub: "Works offline. One-time 40MB download." },
+  { engine: "local-multi", title: "Multilingual on device (free)", sub: "Still works offline, just a larger 80MB download." },
+  { engine: "gemini", title: "Speaker detection in cloud (BYO API key)", sub: "Best for multi-person meetings. Requires internet and a Gemini key." },
 ]
 
 export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }: Props) {
