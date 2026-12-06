@@ -7,7 +7,11 @@
      stay off so clicking outside (or another dock button) still closes/switches
      the panel -- the DockPanel is a non-blocking popover, not a modal. */
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.16);
+  /* Colour + blur are tintable per-caller via `scrimClassName`, which sets these
+     custom properties on this element (defaults keep the neutral wash, no blur). */
+  background: var(--scrim-bg, rgba(255, 255, 255, 0.16));
+  backdrop-filter: var(--scrim-blur, none);
+  -webkit-backdrop-filter: var(--scrim-blur, none);
 }
 
 /* Spotlight variant of the scrim: the element is a transparent box the size of

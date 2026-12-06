@@ -8,7 +8,11 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay-backdrop);
-  background: rgba(255, 255, 255, 0.16);
+  /* Colour + blur are tintable per-caller via `scrimClassName`, which sets these
+     custom properties on this element (defaults keep the neutral wash, no blur). */
+  background: var(--scrim-bg, rgba(255, 255, 255, 0.16));
+  backdrop-filter: var(--scrim-blur, none);
+  -webkit-backdrop-filter: var(--scrim-blur, none);
   pointer-events: auto;
   transition: opacity 0.2s ease;
 }

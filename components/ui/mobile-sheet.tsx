@@ -22,6 +22,9 @@ interface MobileSheetProps {
   children: React.ReactNode
   /** Extra class on the sheet container. */
   className?: string
+  /** Class on the backdrop scrim, to tint it per-caller (sets the `--scrim-bg` /
+   * `--scrim-blur` custom properties). */
+  scrimClassName?: string
 }
 
 /**
@@ -39,6 +42,7 @@ export function MobileSheet({
   hideHeader,
   children,
   className,
+  scrimClassName,
 }: MobileSheetProps) {
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => setMounted(true), [])
@@ -54,7 +58,7 @@ export function MobileSheet({
     <>
       {/* Backdrop wash behind the card. Clicking it (outside the card) closes. */}
       <div
-        className={cn(styles.scrim, isOpen ? styles.scrimOpen : styles.scrimClosed)}
+        className={cn(styles.scrim, isOpen ? styles.scrimOpen : styles.scrimClosed, scrimClassName)}
         onClick={onClose}
         aria-hidden
       />

@@ -261,6 +261,7 @@ export function SettingsDrawer({
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
       anchorSelector='[data-testid="settings-trigger"]'
+      scrimClassName={styles.scrimTint}
       className={styles.drawerContent}
     >
         <div className={styles.topBar}>

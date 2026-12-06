@@ -127,6 +127,7 @@ export function TasksDrawer() {
         isOpen={isOpen}
         onClose={handleModalClose}
         hideHeader
+        scrimClassName={styles.scrimTint}
       >
         {hasOpened && <div className={styles.taskSheetBody}>{formEl}</div>}
       </MobileSheet>
@@ -141,6 +142,8 @@ export function TasksDrawer() {
       keepMounted
       preferredPlacement="bottom"
       anchorToTrigger
+      spotlight={false}
+      scrimClassName={styles.scrimTint}
       className={styles.taskPopover}
     >
       {hasOpened && formEl}

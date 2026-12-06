@@ -1,3 +1,9 @@
+/* Tints the settings overlay scrim (DockPanel) pale yellow. */
+.scrimTint {
+    --scrim-bg: #ffffe561;
+    --scrim-blur: blur(1px);
+}
+
 .drawerContent {
     width: 960px;
     /* 10px side gutters on mobile, matching the notes/tasks sheet. */

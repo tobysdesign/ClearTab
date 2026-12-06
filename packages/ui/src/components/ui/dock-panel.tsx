@@ -41,6 +41,14 @@ interface DockPanelProps {
    * than jumping to screen center. Mirrors what left/right placement already do
    * on the vertical axis. Defaults to false. */
   anchorToTrigger?: boolean
+  /** Class applied to the scrim element, to tint it per-caller (sets the
+   * `--scrim-bg` / `--scrim-blur` custom properties). */
+  scrimClassName?: string
+  /** Use the trigger-spotlight scrim (dims all but the trigger) rather than a
+   * full-viewport wash. Defaults to `anchorToTrigger`, so contextual popovers
+   * spotlight by default; pass `false` to keep trigger-anchored positioning but
+   * use a uniform wash (which `backdrop-filter` can blur). */
+  spotlight?: boolean
 }
 
 /** Broadcast whenever any DockPanel opens, so every other open one closes --
@@ -117,7 +125,12 @@ export function DockPanel({
   preferredPlacement,
   keepMounted = false,
   anchorToTrigger = false,
+  scrimClassName,
+  spotlight,
 }: DockPanelProps) {
+  // Spotlight by default for contextual popovers; a caller can force the uniform
+  // wash (e.g. to get a blurred backdrop) while keeping trigger-anchored position.
+  const useSpotlight = spotlight ?? anchorToTrigger
   // Grow away from the dock by default; an explicit prop always wins.
   const effectivePlacement = preferredPlacement ?? dockAwayPlacement()
   // The element the panel grows from: an explicit element wins, else the selector
@@ -332,10 +345,10 @@ export function DockPanel({
      no fighting the stacking contexts that the dashboard's transforms/opacity
      create around a task row. */
   const scrim =
-    anchorToTrigger && anchorRect ? (
+    useSpotlight && anchorRect ? (
       <motion.div
         key="dock-scrim"
-        className={styles.scrimSpotlight}
+        className={cn(styles.scrimSpotlight, scrimClassName)}
         style={{
           top: anchorRect.top,
           left: anchorRect.left,
@@ -351,7 +364,7 @@ export function DockPanel({
     ) : (
       <motion.div
         key="dock-scrim"
-        className={styles.scrim}
+        className={cn(styles.scrim, scrimClassName)}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

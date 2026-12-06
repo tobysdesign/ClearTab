@@ -1,3 +1,9 @@
+/* Tints the overlay scrim (DockPanel on desktop, MobileSheet on mobile) blue. */
+.scrimTint {
+    --scrim-bg: #a0adff59;
+    --scrim-blur: blur(1px);
+}
+
 /* The task modal as a real DockPanel popover (background/border/shadow come from
    DockPanel's own .panel); we only set the width and inner padding. */
 .taskPopover {
