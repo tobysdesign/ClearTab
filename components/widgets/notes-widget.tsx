@@ -401,7 +401,7 @@ function NoteEditorFrame({
   // hideHeader: the note's own editor header carries the Close button (next to
   // the actions menu). onClose still drives the click-outside backdrop.
   return (
-    <MobileSheet isOpen={isOpen} onClose={onClose} hideHeader className={notesStyles.noteSheet}>
+    <MobileSheet isOpen={isOpen} onClose={onClose} hideHeader className={notesStyles.noteSheet} scrimClassName={notesStyles.scrimTint}>
       {children}
     </MobileSheet>
   );

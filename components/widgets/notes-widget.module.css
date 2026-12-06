@@ -183,6 +183,12 @@
     height: 100%;
 }
 
+/* Tints the mobile notes sheet scrim purple. */
+.scrimTint {
+    --scrim-bg: #a7a0ff59;
+    --scrim-blur: blur(1px);
+}
+
 /* Mobile: the editor fills the full-viewport MobileSheet. The editor panel and
    its content flex so the Done footer pins to the bottom and the body scrolls
    internally (notesContentPanel is otherwise height:100%). */
@@ -357,9 +363,11 @@
     display: flex;
     align-items: end;
 
-    /* Borderless: the title reads as plain text on the card, aligned under its label */
+    /* Borderless: the title reads as plain text on the card. No horizontal padding —
+       the header's own padding-left (10px) is the inset, matching the content well
+       below; an extra inset here pushed the title 10px right of the body. */
     min-height: 0;
-    padding: 2px 10px;
+    padding: 2px 0;
     background: transparent;
     border: none;
     border-radius: 0;
