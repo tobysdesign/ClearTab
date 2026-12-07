@@ -45,7 +45,7 @@ function mapCondition(googleCondition: string): string {
   return mappings[googleCondition] || googleCondition.split('_').map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
 }
 
-async function getCoordinates(location: string) {
+export async function getCoordinates(location: string) {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY is not set');
   

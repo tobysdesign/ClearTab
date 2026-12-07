@@ -225,6 +225,71 @@
     outline: none;
 }
 
+/* Action button sitting at the end of an input group (e.g. weather "Save"). */
+.inputGroupButton {
+    flex-shrink: 0;
+    height: 100%;
+    padding: 0 16px;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.inputGroupButton:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.inputGroupButton:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* City typeahead: dropdown anchored under the input group. */
+.locationSearch {
+    position: relative;
+}
+
+.suggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background: #1a1a1c;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.suggestionItem {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.suggestionItem:hover,
+.suggestionActive {
+    background: rgba(255, 255, 255, 0.08);
+}
+
 .rowList {
     display: flex;
     flex-direction: column;
