@@ -2,6 +2,7 @@
 
 // Icons replaced with ASCII placeholders
 import { useState, useEffect, memo, useMemo, useCallback, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckIcon, PauseIcon, TrashIcon, MicIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -481,17 +482,27 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
     };
   }, []);
 
-  const downloadingModel = localProgress?.stage === "download";
-  const downloadText =
-    localProgress?.stage === "download"
-      ? `Downloading model (one time)… ${Math.round(localProgress.ratio * 100)}%`
-      : null;
-  // One status line every layout can render while a model downloads
-  const downloadLine = downloadText ? (
-    <p className={styles.engineLabel} data-testid="model-download">{downloadText}</p>
-  ) : null;
-  // The engine label moved to the in-progress note card; the recorder only shows
-  // the one-time model-download progress now.
+  // The one-time model download shows as a toast (not inside the widget): open it
+  // when the download starts, update its percentage, and dismiss it when the
+  // download finishes (stage leaves "download" or progress clears).
+  const downloadToastRef = useRef<ReturnType<typeof toast> | null>(null);
+  useEffect(() => {
+    if (localProgress?.stage === "download") {
+      const description = `One-time download · ${Math.round(localProgress.ratio * 100)}%`;
+      if (downloadToastRef.current) {
+        downloadToastRef.current.update({
+          id: downloadToastRef.current.id,
+          title: "Downloading model",
+          description,
+        });
+      } else {
+        downloadToastRef.current = toast({ title: "Downloading model", description });
+      }
+    } else if (downloadToastRef.current) {
+      downloadToastRef.current.dismiss();
+      downloadToastRef.current = null;
+    }
+  }, [localProgress, toast]);
 
   // Dismiss the first-run choice without transcribing: drop the recording. The note
   // isn't created until a model is chosen, so there's usually nothing to delete; the
@@ -511,16 +522,26 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
     }
   }, [reset]);
 
-  const choiceCard = (
-    <div className={styles.choiceHost}>
-      <TranscriptionChoice
-        hasKey={hasKey}
-        savedEngine={savedEngine}
-        onChoose={handleChoose}
-        onCancel={pendingBlob ? handleDiscardPending : () => setChoiceOpen(false)}
-      />
-    </div>
-  );
+  // First-run model choice: a focused overlay (portaled to <body>) that dims the
+  // whole dashboard behind a settings-yellow wash, so attention lands on the card.
+  // Clicking the wash cancels/discards, same as the card's own Cancel.
+  const dismissChoice = pendingBlob ? handleDiscardPending : () => setChoiceOpen(false);
+  const choiceCard =
+    typeof document !== "undefined"
+      ? createPortal(
+          <div className={styles.choiceOverlay} onClick={dismissChoice}>
+            <div className={styles.choiceDialog} onClick={(e) => e.stopPropagation()}>
+              <TranscriptionChoice
+                hasKey={hasKey}
+                savedEngine={savedEngine}
+                onChoose={handleChoose}
+                onCancel={dismissChoice}
+              />
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
   useEffect(() => {
     if (state === "processing" && audioBlob && audioBlob !== transcribedBlobRef.current) {
       transcribedBlobRef.current = audioBlob;
@@ -747,7 +768,6 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
                         <CheckIcon size={14} className={styles.successCheckIcon} />
                         <span>Saved to Notes</span>
                       </div>
-                      {downloadLine}
                       <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                         <Button
                           size="sm"
@@ -969,7 +989,6 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
 
                       {/* Text */}
                       <p className={styles.bodyText}>Start recording</p>
-                      {downloadLine}
                     </div>
                   </div>
                 </div>
@@ -1053,9 +1072,7 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
                               <div className={styles.transcribingProgressFill} />
                             </div>
                             <p className={styles.transcribingSubtitle}>
-                              {downloadingModel
-                                ? "Downloading model (one time)…"
-                                : "Moving to Notes..."}
+                              Moving to Notes...
                             </p>
                           </div>
                           <button
@@ -1104,7 +1121,6 @@ export function RecorderWidget({ className }: RecorderWidgetProps) {
                               onRecordNew={handleRecordNew}
                             />
                           </div>
-                          {showSuccess ? downloadLine : null}
                         </>
                       )}
                     </div>
