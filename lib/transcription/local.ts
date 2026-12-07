@@ -123,11 +123,23 @@ export async function isModelCached(model: LocalModel): Promise<boolean> {
   }
 }
 
-export async function clearModelCache(): Promise<void> {
+// Clear a single model's cached weights, or (no argument) every downloaded model.
+export async function clearModelCache(model?: LocalModel): Promise<void> {
   try {
-    await caches.delete('transformers-cache')
+    if (model) {
+      const cache = await caches.open('transformers-cache')
+      const keys = await cache.keys()
+      await Promise.all(
+        keys
+          .filter((req) => req.url.includes(MODEL_IDS[model]))
+          .map((req) => cache.delete(req)),
+      )
+      pipelineCache.delete(model)
+    } else {
+      await caches.delete('transformers-cache')
+      pipelineCache.clear()
+    }
   } catch {
     // ignore
   }
-  pipelineCache.clear()
 }

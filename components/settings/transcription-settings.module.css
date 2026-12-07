@@ -33,17 +33,20 @@
    to share the row evenly and wrap onto a second line when the panel is narrow. */
 .engineCards {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    width: 100%;
 }
 
 .engineCard {
-    flex: 1 1 140px;
+    /* 3 equal-height cards that fill the row (equal thirds). */
+    flex: 1 1 0;
     min-width: 0;
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px 12px;
+    gap: 8px;
+    /* right padding leaves room for the radio in the top-right corner */
+    padding: 14px 32px 14px 14px;
     text-align: left;
     background: #131313;
     color: white;
@@ -69,17 +72,13 @@
     border-color: rgba(255, 255, 255, 0.6);
 }
 
-.engineCardHead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
+/* Selection indicator in the top-right corner of the card. */
 .engineRadio {
-    position: relative;
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.4);
     transition: border-color 0.2s ease;
@@ -92,19 +91,108 @@
 .engineCardSelected .engineRadio::after {
     content: "";
     position: absolute;
-    inset: 3px;
+    inset: 4px;
     border-radius: 50%;
     background: white;
 }
 
 .engineCardTitle {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 600;
 }
 
-/* Align the hint under the title, past the radio + its gap (14 + 8) */
-.engineCardSub {
-    margin-left: 22px;
+.engineCardDesc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* Pricing-table badges, pinned to the bottom so they align across cards. */
+.pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.5);
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.pillPositive {
+    background: rgba(120, 220, 150, 0.16);
+    color: #8fe3ab;
+}
+
+.pillFeature {
+    background: rgba(150, 180, 255, 0.16);
+    color: #aec6ff;
+}
+
+/* Gemini key: the "configured" confirmation row (shown instead of the input). */
+.keyConfigured {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+}
+
+.keyConfiguredLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #d2d2d2;
+}
+
+.keyCheck {
+    color: #8fe3ab;
+    font-weight: 700;
+}
+
+.keyReset {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: color 0.2s ease;
+}
+
+.keyReset:hover {
+    color: white;
+}
+
+/* Downloaded models: one row per model, name first then its Clear button. */
+.modelList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.modelRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.modelName {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
 }

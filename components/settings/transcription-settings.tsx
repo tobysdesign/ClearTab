@@ -18,20 +18,28 @@ interface TranscriptionSettingsProps {
   description?: string;
 }
 
-const ENGINE_CAPTIONS: Record<TranscriptionEngine, string> = {
-  gemini:
-    "Use your own Google Gemini API key. Your recordings are sent to Google and transcribed on your quota.",
-  "local-en":
-    "Transcribes on this device. Smaller download, English only. Audio never leaves your computer.",
-  "local-multi":
-    "Transcribes on this device in many languages. Larger download. Audio never leaves your computer.",
-};
+type EnginePill = { label: string; tone: "positive" | "feature" };
 
 // Order mirrors the in-editor transcription dialog: on-device first, cloud last.
-const ENGINE_CARDS: { engine: TranscriptionEngine; title: string; hint: string }[] = [
-  { engine: "local-en", title: "English", hint: "on device · ~40MB" },
-  { engine: "local-multi", title: "Multilingual", hint: "on device · ~80MB" },
-  { engine: "gemini", title: "Gemini", hint: "cloud · API key" },
+const ENGINE_CARDS: { engine: TranscriptionEngine; title: string; desc: string; pills: EnginePill[] }[] = [
+  {
+    engine: "local-en",
+    title: "English",
+    desc: "Runs on this device. English only. Free and private: audio never leaves your computer. Doesn't identify speakers.",
+    pills: [{ label: "FREE", tone: "positive" }, { label: "PRIVATE", tone: "positive" }],
+  },
+  {
+    engine: "local-multi",
+    title: "Multilingual",
+    desc: "Runs on this device. Many languages. Free and private: audio never leaves your computer. Doesn't identify speakers.",
+    pills: [{ label: "FREE", tone: "positive" }, { label: "PRIVATE", tone: "positive" }],
+  },
+  {
+    engine: "gemini",
+    title: "Gemini",
+    desc: "Best for meetings. Identifies and labels multiple speakers. Up to ~30 mins per recording. Requires internet and your own API key.",
+    pills: [{ label: "IDENTIFIES SPEAKERS", tone: "feature" }],
+  },
 ];
 
 export const TranscriptionSettings = React.forwardRef<
@@ -39,12 +47,15 @@ export const TranscriptionSettings = React.forwardRef<
   TranscriptionSettingsProps
 >(function TranscriptionSettings({ sectionId, heading, description }, ref) {
   const { toast } = useToast();
-  const [engine, setEngine] = React.useState<TranscriptionEngine>("local-en");
+  // undefined = nothing chosen yet (fresh, or just reset) — no card is selected.
+  const [engine, setEngine] = React.useState<TranscriptionEngine | undefined>(undefined);
   const [geminiKey, setGeminiKey] = React.useState("");
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [clearing, setClearing] = React.useState(false);
-  const [cachedLabel, setCachedLabel] = React.useState<string | null>(null);
+  const [clearing, setClearing] = React.useState<null | "local-en" | "local-multi">(null);
+  const [resetting, setResetting] = React.useState(false);
+  const [cached, setCached] = React.useState<{ en: boolean; multi: boolean }>({ en: false, multi: false });
+  // Whether a valid Gemini key is already saved (→ show the "configured" row, not the input).
+  const [keySaved, setKeySaved] = React.useState(false);
 
   const refreshCached = React.useCallback(async () => {
     try {
@@ -53,14 +64,9 @@ export const TranscriptionSettings = React.forwardRef<
         isModelCached("local-en"),
         isModelCached("local-multi"),
       ]);
-      const parts: string[] = [];
-      if (en) parts.push("English");
-      if (multi) parts.push("Multilingual");
-      setCachedLabel(
-        parts.length ? `${parts.join(" and ")} model downloaded` : null,
-      );
+      setCached({ en, multi });
     } catch {
-      setCachedLabel(null);
+      setCached({ en: false, multi: false });
     }
   }, []);
 
@@ -69,8 +75,9 @@ export const TranscriptionSettings = React.forwardRef<
     getTranscriptionConfig()
       .then((cfg) => {
         if (!active) return;
-        setEngine(cfg.engine ?? "local-en");
+        setEngine(cfg.engine);
         setGeminiKey(cfg.geminiKey ?? "");
+        setKeySaved(isValidGeminiKey(cfg.geminiKey));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -81,43 +88,49 @@ export const TranscriptionSettings = React.forwardRef<
     };
   }, [refreshCached]);
 
-  const handleSave = async () => {
-    if (engine === "gemini" && !isValidGeminiKey(geminiKey)) {
-      toast({
-        title: "Add your API key",
-        description: "Enter a valid Google Gemini API key to use Gemini.",
-        variant: "destructive",
-      });
-      return;
-    }
+  // Auto-save: persist as soon as the choice changes (no Save button). Gemini isn't
+  // usable without a key, so we only persist it once a valid key has been entered.
+  const persist = React.useCallback(
+    async (nextEngine: TranscriptionEngine, nextKey: string) => {
+      if (nextEngine === "gemini" && !isValidGeminiKey(nextKey)) return;
+      try {
+        await setTranscriptionConfig({ engine: nextEngine, geminiKey: nextKey });
+      } catch {
+        toast({
+          title: "Couldn't save",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      }
+    },
+    [toast],
+  );
 
-    setSaving(true);
+  // TEMP (testing): clear the saved engine so the first-run model prompt appears
+  // again on the next recording.
+  const handleReset = async () => {
+    setResetting(true);
     try {
-      await setTranscriptionConfig({ engine, geminiKey });
+      await setTranscriptionConfig({});
+      setEngine(undefined);
+      setGeminiKey("");
       toast({
-        title: "Transcription updated",
-        description:
-          engine === "gemini"
-            ? "Using your own Gemini API key."
-            : "Transcribing on this device.",
+        title: "Transcription reset",
+        description: "The first-run model prompt will show on your next recording.",
       });
     } catch {
-      toast({
-        title: "Couldn't save",
-        description: "Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Couldn't reset", variant: "destructive" });
     } finally {
-      setSaving(false);
+      setResetting(false);
     }
   };
 
-  const handleClear = async () => {
-    setClearing(true);
+  const handleClear = async (model: "local-en" | "local-multi") => {
+    setClearing(model);
     try {
       const { clearModelCache } = await import("@/lib/transcription/local");
-      await clearModelCache();
-      toast({ title: "On-device model cleared" });
+      await clearModelCache(model);
+      toast({ title: `${model === "local-en" ? "English" : "Multilingual"} model cleared` });
       await refreshCached();
     } catch {
       toast({
@@ -126,7 +139,18 @@ export const TranscriptionSettings = React.forwardRef<
         variant: "destructive",
       });
     } finally {
-      setClearing(false);
+      setClearing(null);
+    }
+  };
+
+  // Remove the saved Gemini key (Gemini stays selected) so the input shows again.
+  const handleResetKey = async () => {
+    try {
+      await setTranscriptionConfig({ engine: "gemini" });
+      setGeminiKey("");
+      setKeySaved(false);
+    } catch {
+      toast({ title: "Couldn't reset key", variant: "destructive" });
     }
   };
 
@@ -160,74 +184,122 @@ export const TranscriptionSettings = React.forwardRef<
                       ? `${styles.engineCard} ${styles.engineCardSelected}`
                       : styles.engineCard
                   }
-                  onClick={() => setEngine(card.engine)}
+                  onClick={() => {
+                    setEngine(card.engine);
+                    void persist(card.engine, geminiKey);
+                  }}
                   disabled={loading}
                 >
-                  <span className={styles.engineCardHead}>
-                    <span className={styles.engineRadio} aria-hidden="true" />
-                    <span className={styles.engineCardTitle}>{card.title}</span>
+                  <span className={styles.engineRadio} aria-hidden="true" />
+                  <span className={styles.engineCardTitle}>{card.title}</span>
+                  <span className={styles.engineCardDesc}>{card.desc}</span>
+                  <span className={styles.pills}>
+                    {card.pills.map((p) => (
+                      <span
+                        key={p.label}
+                        className={`${styles.pill} ${p.tone === "positive" ? styles.pillPositive : styles.pillFeature}`}
+                      >
+                        {p.label}
+                      </span>
+                    ))}
                   </span>
-                  <span className={styles.engineCardSub}>{card.hint}</span>
                 </button>
               );
             })}
           </div>
-          <p className={styles.caption}>{ENGINE_CAPTIONS[engine]}</p>
         </div>
 
         {engine === "gemini" ? (
           <div className={`${sharedStyles.field} ${sharedStyles.fieldGrow}`}>
             <span className={sharedStyles.label}>Gemini API key</span>
-            <input
-              type="password"
-              value={geminiKey}
-              onChange={(event) => setGeminiKey(event.target.value)}
-              placeholder="AIza…"
-              autoComplete="off"
-              spellCheck={false}
-              className={sharedStyles.input}
-              disabled={loading || saving}
-            />
-            <p className={styles.securityNote}>
-              Stored only on this device and sent to Google over HTTPS as a request
-              header — never in a URL, and never saved on ClearTab's servers. Get a free
-              key from{" "}
-              <a
-                href="https://aistudio.google.com/app/apikey"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.link}
-              >
-                Google AI Studio
-              </a>
-              .
-            </p>
+            {keySaved ? (
+              <div className={styles.keyConfigured}>
+                <span className={styles.keyConfiguredLabel}>
+                  <span className={styles.keyCheck} aria-hidden="true">✓</span>
+                  API key configured
+                </span>
+                <button type="button" className={styles.keyReset} onClick={handleResetKey}>
+                  Reset key
+                </button>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="password"
+                  value={geminiKey}
+                  onChange={(event) => setGeminiKey(event.target.value)}
+                  onBlur={() => {
+                    void persist("gemini", geminiKey);
+                    if (isValidGeminiKey(geminiKey)) setKeySaved(true);
+                  }}
+                  placeholder="AIza…"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={sharedStyles.input}
+                  disabled={loading}
+                />
+                <p className={styles.securityNote}>
+                  Stored only on this device and sent to Google over HTTPS as a request
+                  header — never in a URL, and never saved on ClearTab's servers. Get a free
+                  key from{" "}
+                  <a
+                    href="https://aistudio.google.com/app/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.link}
+                  >
+                    Google AI Studio
+                  </a>
+                  .
+                </p>
+              </>
+            )}
           </div>
         ) : null}
 
-        <div className={`${sharedStyles.field} ${sharedStyles.fieldAuto}`}>
-          <span className={sharedStyles.label}>Downloaded model</span>
-          <div>
-            <Button
-              className={`${sharedStyles.button} ${sharedStyles.buttonPill} ${sharedStyles.buttonSubtle}`}
-              onClick={handleClear}
-              disabled={loading || clearing}
-              tooltipLabel="Delete the downloaded on-device model"
-            >
-              {clearing ? "Clearing…" : "Clear downloaded model"}
-            </Button>
+        {cached.en || cached.multi ? (
+          <div className={`${sharedStyles.field} ${sharedStyles.fieldAuto}`}>
+            <span className={sharedStyles.label}>Downloaded models</span>
+            <div className={styles.modelList}>
+              {cached.en ? (
+                <div className={styles.modelRow}>
+                  <span className={styles.modelName}>English · ~40MB</span>
+                  <Button
+                    className={`${sharedStyles.button} ${sharedStyles.buttonPill} ${sharedStyles.buttonSubtle}`}
+                    onClick={() => handleClear("local-en")}
+                    disabled={clearing === "local-en"}
+                    tooltipLabel="Delete the English on-device model"
+                  >
+                    {clearing === "local-en" ? "Clearing…" : "Clear"}
+                  </Button>
+                </div>
+              ) : null}
+              {cached.multi ? (
+                <div className={styles.modelRow}>
+                  <span className={styles.modelName}>Multilingual · ~80MB</span>
+                  <Button
+                    className={`${sharedStyles.button} ${sharedStyles.buttonPill} ${sharedStyles.buttonSubtle}`}
+                    onClick={() => handleClear("local-multi")}
+                    disabled={clearing === "local-multi"}
+                    tooltipLabel="Delete the Multilingual on-device model"
+                  >
+                    {clearing === "local-multi" ? "Clearing…" : "Clear"}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </div>
-          {cachedLabel ? <p className={styles.caption}>{cachedLabel}</p> : null}
-        </div>
+        ) : null}
 
+        {/* TEMP (testing): re-trigger the first-run model prompt. Remove before ship. */}
         <div className={sharedStyles.formActions}>
           <Button
-            className={`${sharedStyles.button} ${sharedStyles.buttonPill}`}
-            onClick={handleSave}
-            disabled={loading || saving}
-            tooltipLabel="Save transcription settings"
+            className={`${sharedStyles.button} ${sharedStyles.buttonPill} ${sharedStyles.buttonSubtle}`}
+            onClick={handleReset}
+            disabled={loading || resetting}
+            tooltipLabel="Testing: clear the saved engine so the first-run prompt shows again"
           >
-            {saving ? "Saving…" : "Save"}
+            {resetting ? "Resetting…" : "Reset (testing)"}
           </Button>
         </div>
       </div>

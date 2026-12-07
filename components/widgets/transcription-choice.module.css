@@ -1,45 +1,44 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  height: 100%;
+  /* Sizes to its content inside the centered modal dialog; scrolls if very tall. */
+  max-height: 80vh;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 16px;
   overflow-y: auto;
   color: white;
 }
 
 .title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: white;
 }
 
-.sub {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.link {
-  color: white;
-  text-decoration: underline;
+/* 3 cards that stretch to fill the row (equal thirds). */
+.options {
+  display: flex;
+  gap: 8px;
+  width: 100%;
 }
 
 .option {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 100%;
+  gap: 8px;
   box-sizing: border-box;
-  padding: 8px 12px;
+  /* right padding leaves room for the radio in the top-right corner */
+  padding: 14px 32px 14px 14px;
   text-align: left;
   background: #131313;
   color: white;
-  border: 1px solid #4E4E4E;
+  border: 1px solid #4e4e4e;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -47,24 +46,108 @@
 
 .option:hover {
   background: #252525;
-  border-color: #6E6E6E;
+  border-color: #6e6e6e;
 }
 
-.optionSelected {
+.optionSelected,
+.optionSelected:hover {
+  background: #1a1a1a;
   border-color: rgba(255, 255, 255, 0.6);
 }
 
-.optionTitle {
-  font-size: 13px;
-  font-weight: 500;
+/* Selection indicator in the top-right corner of the card. */
+.radio {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  transition: border-color 0.2s ease;
 }
 
-.optionSub {
-  font-size: 11px;
+.optionSelected .radio {
+  border-color: white;
+}
+
+.optionSelected .radio::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: white;
+}
+
+.optionTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.optionDesc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Pricing-table badges, pinned to the bottom so they align across cards. */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pillPositive {
+  background: rgba(120, 220, 150, 0.16);
+  color: #8fe3ab;
+}
+
+.pillFeature {
+  background: rgba(150, 180, 255, 0.16);
+  color: #aec6ff;
+}
+
+/* Gemini key area (only present when Gemini is the selected engine). */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailHint {
+  margin: 0;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.5);
 }
 
+.settingsNote {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.link {
+  color: white;
+  text-decoration: underline;
+}
+
 .input {
+  width: 100%;
+  box-sizing: border-box;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
@@ -88,6 +171,7 @@
   flex-wrap: wrap;
 }
 
+/* Primary = Confirm (proceed with the selected engine). */
 .primary {
   background: white;
   color: #1a1a1a;
@@ -109,10 +193,12 @@
   cursor: not-allowed;
 }
 
-.secondary {
-  background: #131313;
-  color: white;
-  border: 1px solid #4E4E4E;
+/* Cancel is destructive here — it discards the recording / deletes the note — so
+   it reads red, clearly set apart from the neutral option cards and Confirm. */
+.cancel {
+  background: rgba(255, 80, 80, 0.12);
+  color: #ff7a7a;
+  border: 1px solid rgba(255, 80, 80, 0.4);
   border-radius: 8px;
   padding: 8px 16px;
   font-size: 14px;
@@ -121,7 +207,7 @@
   transition: all 0.2s ease;
 }
 
-.secondary:hover {
-  background: #252525;
-  border-color: #6E6E6E;
+.cancel:hover {
+  background: rgba(255, 80, 80, 0.2);
+  border-color: rgba(255, 80, 80, 0.65);
 }
