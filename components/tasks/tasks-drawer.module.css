@@ -1,6 +1,6 @@
-/* Tints the overlay scrim (DockPanel on desktop, MobileSheet on mobile) blue. */
+/* Tints the overlay scrim (DockPanel on desktop, MobileSheet on mobile) cyan. */
 .scrimTint {
-    --scrim-bg: #a0adff59;
+    --scrim-bg: #a0eaff59;
     --scrim-blur: blur(1px);
 }
 
