@@ -59,8 +59,7 @@
   color: #ff6b6b;
 }
 
-.recDot,
-.tabRecDot {
+.recDot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -97,24 +96,34 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ff3d8b;
-  color: #fff;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
 }
 
+/* Inline prose callouts: inverted — white pill, pink number. */
 .callout {
   vertical-align: middle;
-  margin: 0 1px;
+  margin: 0 3px;
+  background: #fff;
+  color: #ff3d8b;
+}
+
+/* Illustration badges: pink pill, white number. */
+.badge1,
+.badge2 {
+  background: #ff3d8b;
+  color: #fff;
 }
 
 /* ── Chrome-tab illustration ───────────────────────────────────────────── */
 .tabStrip {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: 8px;
+  display: inline-flex; /* hug the chevron + tab — no empty strip to the right */
+  align-self: flex-start;
+  max-width: 100%;
+  align-items: flex-end; /* tabs sit on the strip baseline so the feet meet it */
+  gap: 2px; /* tight to the chevron; the tab's left foot lives in its own margin */
+  padding: 14px 12px 0; /* no bottom padding — the tab + feet rest on the baseline */
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.25);
 }
@@ -124,22 +133,51 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 4px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.7);
+  /* Square highlight tying this to callout ②. */
+  box-shadow: 0 0 0 2px #ff3d8b;
 }
 
 .tab {
+  --tab-bg: rgba(255, 255, 255, 0.1);
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  flex: 0 0 auto; /* fit content — no stretched empty space inside the tab */
   min-width: 0;
-  padding: 7px 10px;
-  border-radius: 8px 8px 0 0;
-  background: rgba(255, 255, 255, 0.08);
+  margin: 0 10px; /* room for the feet */
+  padding: 8px 10px;
+  border-radius: 10px 10px 0 0;
+  background: var(--tab-bg);
+}
+
+/* Chrome-tab "feet": concave flares from the bottom corners down to the strip baseline. */
+.tab::before,
+.tab::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  background: var(--tab-bg);
+}
+
+.tab::before {
+  left: -10px;
+  -webkit-mask: radial-gradient(circle at top left, transparent 10px, #000 10px);
+  mask: radial-gradient(circle at top left, transparent 10px, #000 10px);
+}
+
+.tab::after {
+  right: -10px;
+  -webkit-mask: radial-gradient(circle at top right, transparent 10px, #000 10px);
+  mask: radial-gradient(circle at top right, transparent 10px, #000 10px);
 }
 
 .favicon {
@@ -151,7 +189,7 @@
 }
 
 .tabLabel {
-  flex: 1;
+  max-width: 150px;
   min-width: 0;
   font-size: 12px;
   color: rgba(255, 255, 255, 0.8);
@@ -164,6 +202,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 7px;
+  color: #ffb0a9; /* the recording glyph (currentColor) — the app's recording-symbol color */
+  /* Square highlight tying this to callout ①. */
+  box-shadow: 0 0 0 2px #ff3d8b;
 }
 
 .tabClose {
@@ -171,16 +215,17 @@
   color: rgba(255, 255, 255, 0.45);
 }
 
+/* Raised clear above the recording glyph — inline with the ② badge at the strip top. */
 .badge1 {
   position: absolute;
-  top: -12px;
-  right: -8px;
+  top: -22px;
+  right: -9px;
 }
 
 .badge2 {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -10px;
+  right: -9px;
 }
 
 /* ── Actions ───────────────────────────────────────────────────────────── */
