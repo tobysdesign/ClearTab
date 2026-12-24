@@ -21,11 +21,14 @@
 
   /* Large cards; the field overfills the viewport and recedes to the far
      (upper-left) corner, which the left mask fades into the text area. */
-  --card-w: 320px;          /* fixed card width */
-  --card-gap: 120px;        /* gap — tweak freely */
-  --row-h: 320px;           /* = card width, so the lattice pitch is square (clean diagonals) */
+  /* Fine column unit: each widget spans the number of columns that matches its
+     content width (set per-widget in widgets.tsx), e.g. Weather 2, Tasks 4,
+     Notes 5. Card width = cols*card-w + (cols-1)*card-gap. */
+  --card-w: 48px;           /* one column unit (NOT a full card) */
+  --card-gap: 72px;         /* gap — lots of breathing room between cards */
+  --row-h: 220px;           /* one row's height */
   --card-radius: 16px;
-  --cols: 8;                /* grid columns */
+  --cols: 18;               /* grid columns (fine unit) */
 
   /* Left gradient mask: the grid fades out toward the left so the hero copy
      sits on clean darkness (replaces the old blur scrim). Tweak the stops to
@@ -86,7 +89,10 @@
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--card-w));
   grid-auto-rows: var(--row-h);
-  grid-auto-flow: row dense;
+  /* `row` (not `dense`): cards flow in registry order instead of backfilling
+     gaps, so same-type clustering follows the PATTERN we control, and the
+     leftover gaps space the field out. */
+  grid-auto-flow: row;
   gap: var(--card-gap);
   /* The camera-fly loop (JS, see hero-grid.tsx) writes this transform each
      frame to slide/zoom the grid across the tilted plane. */
@@ -95,8 +101,10 @@
 }
 
 .card {
-  width: var(--card-w);
-  grid-row: span 1;
+  /* Each card spans its real dashboard proportion (set per-card in widgets.tsx);
+     grid tracks are a square lattice, so the card stretches to fill its area. */
+  grid-column: span var(--card-cols, 1);
+  grid-row: span var(--card-rows, 1);
   border-radius: var(--card-radius);
   overflow: hidden;
   opacity: var(--card-opacity);

@@ -22,10 +22,12 @@ interface CalendarEvent {
   source: 'google' | 'local'
 }
 
-// Generate mock events with static times to avoid hydration issues
+// Anchor the mock events to TODAY (fixed hours) so the "now" indicator renders
+// on today's section. The day is stable between server and client, so no
+// hydration mismatch; only the hour/minute are fixed below.
 function generateMockEvents(): CalendarEvent[] {
-  const today = new Date('2025-10-21');
-  
+  const today = new Date();
+
   return [
     {
       id: 'event-1',
@@ -118,13 +120,26 @@ function EventCard({ event, isCurrent }: { event: CalendarEvent; isCurrent: bool
 
   const startTime = parseEventTime(event.start);
   const endTime = parseEventTime(event.end);
+  // Colour the dot by which calendar/account the event came from, so the two
+  // linked calendars read apart.
+  const calColor = event.calendarName === 'Work Calendar' ? '#6a94ff' : '#4ab58a';
 
   return (
     <div className={cn('widget-list-item widget-list-item--schedule', styles.eventCard, {
       [styles.eventCardCurrent]: isCurrent,
       [styles.eventCardDefault]: !isCurrent
     })}>
-      <div className={styles.eventTitle}>{event.title}</div>
+      <div className={styles.eventTitleRow}>
+        <span className={styles.calendarDot} style={{ backgroundColor: calColor }} />
+        <div className={styles.eventTitle}>{event.title}</div>
+      </div>
+      {/* "Now" marker sits between the current event's title and time, with the
+          dot at the left edge — a clean line, not a strike-through. */}
+      {isCurrent && (
+        <div className={styles.nowLine} aria-hidden>
+          <span className={styles.nowLineDot} />
+        </div>
+      )}
       <div className={styles.eventTime}>
         {event.allDay ? 'All day' : `${format(startTime, 'p')} – ${format(endTime, 'p')}`}
       </div>
@@ -149,18 +164,8 @@ function DaySection({
 
   return (
     <div ref={todayRef || ref} className={styles.daySection}>
-      {/* Current time indicator - only on today's section */}
-      {isCurrentDay && (
-        <div
-          className={styles.currentTimeIndicator}
-          style={{ top: '40%' }}
-        >
-          <div className={styles.relativeContainer}>
-            <div className={styles.currentTimeLine} />
-            <div className={styles.currentTimeDot} />
-          </div>
-        </div>
-      )}
+      {/* The "now" marker is rendered inline inside the current event card
+          (see EventCard), so no absolute indicator here. */}
 
       {/* Inline day header matching Figma design */}
       <div className={styles.dayHeader}>
@@ -225,6 +230,7 @@ export function LoginScheduleWidget() {
           {/* Header matching other widgets' positioning */}
           <div className={styles.sidebarHeader}>
             <h2 className="widget-title">Schedule</h2>
+            <div className={styles.calendarCount}>2 calendars</div>
           </div>
 
           <div className={styles.sidebarContent}>

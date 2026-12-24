@@ -5,7 +5,28 @@ import { ClientOnly } from "@cleartab/ui";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { format } from "@/lib/date-utils";
+import { useVoiceRecording } from "@/components/providers/voice-recording-provider";
 import styles from './note-list-item.module.css';
+
+function formatRecTime(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
+/** Shown in place of the date while this note is the one being recorded: a red dot + live timer.
+ *  Isolated so only it re-renders each second (not the whole list row). Uses the local timer when
+ *  this tab records, or the mirrored timer when the recording is running in another tab. */
+function ActiveRecordingBadge() {
+  const { duration, remoteRecording, isActive } = useVoiceRecording();
+  const seconds = !isActive && remoteRecording ? remoteRecording.duration : duration;
+  return (
+    <span className={styles.itemRecording}>
+      <span className={styles.recDot} aria-hidden />
+      {formatRecTime(seconds)}
+    </span>
+  );
+}
 
 
 interface NoteListItemProps {
@@ -33,6 +54,9 @@ interface NoteListItemProps {
    *  an "Untitled Note" with a preview. Without it the draft is one line (44px) and grows
    *  to two lines (59px), shifting the whole list. */
   reservePreview?: boolean;
+  /** This note is the one currently being recorded — show a red dot + live timer in place
+   *  of the date. */
+  isActiveRecording?: boolean;
 }
 
 export const NoteListItem = React.memo(function NoteListItem({
@@ -46,6 +70,7 @@ export const NoteListItem = React.memo(function NoteListItem({
   isDeleting = false,
   suppressEntrance = false,
   reservePreview = false,
+  isActiveRecording = false,
 }: NoteListItemProps) {
   // Memoized function to get a preview from Block[] content
   const preview = useMemo(() => {
@@ -72,15 +97,21 @@ export const NoteListItem = React.memo(function NoteListItem({
           if (parsedContent.status === "transcription_failed") {
             return "Transcription failed";
           }
-          const previewText = parsedContent.ops
-            .map((op: any) => (typeof op.insert === "string" ? op.insert : ""))
-            .join("")
-            .replace(/\n/g, " ")
-            .trim();
+          // Preview only the FIRST non-empty text block (up to the first line break). Later
+          // blocks are noise in a one/two-line preview — and while a voice note records, the
+          // text around the live recording would otherwise show here and get rewritten by the
+          // transcript when it lands.
+          const previewText =
+            parsedContent.ops
+              .map((op: any) => (typeof op.insert === "string" ? op.insert : ""))
+              .join("")
+              .split("\n")
+              .map((line: string) => line.trim())
+              .find((line: string) => line !== "") ?? "";
           return previewText === ""
             ? "Empty note"
-            : previewText.substring(0, 100) +
-                (previewText.length > 100 ? "..." : "");
+            : previewText.substring(0, 200) +
+                (previewText.length > 200 ? "…" : "");
         }
 
 
@@ -270,9 +301,11 @@ export const NoteListItem = React.memo(function NoteListItem({
               </div>
             )}
           </div>
-          {createdLabel && (
+          {isActiveRecording ? (
+            <ActiveRecordingBadge />
+          ) : createdLabel ? (
             <span className={styles.itemDate}>{createdLabel}</span>
-          )}
+          ) : null}
         </div>
         {/* Show the preview line when the note has a title, OR always for a draft
             (reservePreview) so its row stays a constant two-line height. An empty draft

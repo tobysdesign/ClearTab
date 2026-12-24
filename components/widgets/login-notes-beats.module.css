@@ -12,6 +12,9 @@
   gap: 6px;
   border-radius: 8px;
   padding: 6px 8px;
+  /* Room above the first line so the floating toolbar (top: -34px) sits inside
+     the editor's scroll box instead of being clipped by its top edge. */
+  margin-top: 36px;
   transition: background-color 0.35s ease;
 }
 
@@ -53,6 +56,13 @@
 
 .lineText {
   white-space: nowrap;
+}
+
+/* A real-looking partial text selection on an individual line. */
+.lineTextSelected {
+  background-color: rgba(197, 123, 147, 0.28);
+  box-shadow: 0 0 0 2px rgba(197, 123, 147, 0.28);
+  border-radius: 3px;
 }
 
 /* ── Floating bubble toolbar ────────────────────────────────────────────── */

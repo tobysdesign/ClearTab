@@ -181,7 +181,7 @@ export function demoPreferences() {
     theme: 'dark',
     currency: 'AUD',
     layout: 'even',
-    widgets: { notes: true, tasks: true, schedule: true, weather: true, recorder: true, countdown: true },
+    widgets: { notes: true, tasks: true, schedule: true, weather: true, countdown: true },
     customLayout: null,
   }
 }

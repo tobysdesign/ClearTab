@@ -147,7 +147,19 @@
   position: relative;
   max-width: calc(var(--measure) + var(--gutter) * 2);
   margin: 0 auto;
-  padding: clamp(96px, 14vh, 150px) var(--gutter) 0;
+  padding: 0 var(--gutter);
+}
+
+/* The hero "fold": a full-viewport-height panel holding the grid + copy, so the
+   first screen is exactly 100vh. The demo stage flows in below it. Top padding
+   clears the fixed nav; the copy is then centred in the remaining height. */
+.heroFold {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(84px, 12vh, 132px) 0 clamp(48px, 7vh, 96px);
 }
 
 /* Left gradient mask (owner's original spec): the hero fades into darkness on
@@ -171,9 +183,9 @@
   background: linear-gradient(
     90deg,
     rgb(6 8 12 / 0.92) 0%,
-    rgb(6 8 12 / 0.9) 32%,
-    rgb(6 8 12 / 0.5) 44%,
-    rgb(6 8 12 / 0) 52%
+    rgb(6 8 12 / 0.9) 22%,
+    rgb(6 8 12 / 0.5) 33%,
+    rgb(6 8 12 / 0) 42%
   );
   pointer-events: none;
 }

@@ -11,14 +11,27 @@ import React, {
 // import { Input } from "@/components/ui/input";
 
 import { AddButton, Button } from "@cleartab/ui";
-import { AddIcon } from "@/components/icons";
+import { AddIcon, MicIcon } from "@/components/icons";
 import { ActionButton } from "@/components/ui/action-button";
 import { MobileSheet } from "../ui/mobile-sheet";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import type { Note } from "@/shared/schema";
 import { useNotes } from "@/hooks/use-notes";
-import { EMPTY_QUILL_CONTENT } from "@/lib/quill-utils";
+import {
+  EMPTY_QUILL_CONTENT,
+  deltaToPlainText,
+  isDeltaEmpty,
+  stringToQuillDelta,
+  type QuillDelta,
+} from "@/lib/quill-utils";
+import {
+  useVoiceRecording,
+  type VoiceOutcome,
+} from "@/components/providers/voice-recording-provider";
+import { RecordingPill, VoiceMicButton } from "./recording-pill";
+import { RemoteRecordingCard } from "./remote-recording-card";
+import type { SlashCommand } from "@/components/ui/quill-editor";
 import { WidgetHeader, WidgetContainer, WidgetLoader } from "@cleartab/ui";
 import { AnimatePresence } from "framer-motion";
 
@@ -407,6 +420,64 @@ function NoteEditorFrame({
   );
 }
 
+/** Prepend transcribed text above the note's current content (the "swap" — the pill's spot
+ *  becomes the transcript), keeping anything typed during recording below it. */
+function prependTranscriptDelta(current: QuillDelta | null | undefined, text: string): QuillDelta {
+  const transcript = stringToQuillDelta(text);
+  if (!current || isDeltaEmpty(current)) return transcript;
+  return { ops: [...transcript.ops, ...current.ops] };
+}
+
+/** Append transcribed text below the note's current content — used when continuing a recovered
+ *  recording, so the continued speech reads after the recovered part, in order. */
+function appendTranscriptDelta(current: QuillDelta | null | undefined, text: string): QuillDelta {
+  const transcript = stringToQuillDelta(text);
+  if (!current || isDeltaEmpty(current)) return transcript;
+  return { ops: [...current.ops, ...transcript.ops] };
+}
+
+/** Insert transcribed text at a character index — where the note's voice recording was started
+ *  (the caret / "/" position). Splits the op straddling the index; past the end it appends. */
+function insertTranscriptDeltaAt(
+  current: QuillDelta | null | undefined,
+  text: string,
+  index: number,
+): QuillDelta {
+  const transcript = stringToQuillDelta(text).ops;
+  if (!current || isDeltaEmpty(current)) return { ops: transcript };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ops = (current.ops ?? []) as any[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any[] = [];
+  let remaining = Math.max(0, index);
+  let inserted = false;
+  for (const op of ops) {
+    if (inserted) {
+      out.push(op);
+      continue;
+    }
+    const len = typeof op.insert === "string" ? op.insert.length : 1; // embeds count as 1
+    if (remaining >= len) {
+      out.push(op);
+      remaining -= len;
+      continue;
+    }
+    if (typeof op.insert === "string") {
+      const before = op.insert.slice(0, remaining);
+      const after = op.insert.slice(remaining);
+      if (before) out.push({ ...op, insert: before });
+      out.push(...transcript);
+      if (after) out.push({ ...op, insert: after });
+    } else {
+      out.push(...transcript);
+      out.push(op);
+    }
+    inserted = true;
+  }
+  if (!inserted) out.push(...transcript); // index at/after the end → append
+  return { ops: out };
+}
+
 export function NotesWidget() {
   const {
     notes,
@@ -419,6 +490,7 @@ export function NotesWidget() {
     removeNoteOptimistic,
     insertNoteAtIndex,
   } = useNotes();
+  const voice = useVoiceRecording();
   const { toast } = useToast();
 
   // Notes sidebar width syncs to the account (DB) in addition to the device-local localStorage
@@ -599,16 +671,27 @@ export function NotesWidget() {
   const backgroundSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const draftSaveInProgressRef = useRef<string | null>(null); // Track draft ID currently being saved
 
-  // Protected setDisplayTitle that respects typing state
+  // Protected setDisplayTitle that respects typing state. Also never overwrite the title while
+  // its input is focused: a background save completing mid-edit must not replace the user's
+  // in-progress title with the server's value (e.g. a new draft's default "Untitled Note").
   const setDisplayTitleSafe = useCallback((title: string) => {
-    if (!isUserTypingRef.current) {
+    const titleFocused =
+      typeof document !== "undefined" && document.activeElement === titleInputRef.current;
+    if (!isUserTypingRef.current && !titleFocused) {
       setDisplayTitle(title);
     }
   }, []);
 
-  // Keep activeNoteRef in sync with activeNote
+  // Keep activeNoteRef in sync with activeNote — but ONLY when switching to a different
+  // note. Body edits live solely in the ref (the editor's onChange updates the ref and never
+  // calls setActiveNote), so a same-note state update — e.g. a title edit calling
+  // setActiveNote with the stale, empty-bodied state — must not copy that content back over
+  // the ref and wipe un-stated body edits. Every setActiveNote caller already updates the ref
+  // directly (or changes the id, which reseeds here), so gating on id loses nothing.
   useEffect(() => {
-    activeNoteRef.current = activeNote;
+    if (activeNoteRef.current?.id !== activeNote?.id) {
+      activeNoteRef.current = activeNote;
+    }
   }, [activeNote]);
 
   const restoreActiveNoteState = useCallback(
@@ -898,22 +981,19 @@ export function NotesWidget() {
 
       if (!activeNoteRef.current) return;
 
-      // Use requestAnimationFrame to ensure DOM is stable before updating state
-      requestAnimationFrame(() => {
-        // Update display title immediately (no editor re-render)
-        setDisplayTitle(newTitle);
+      // Controlled input: update the display value SYNCHRONOUSLY. Deferring this to
+      // requestAnimationFrame let an interleaved re-render snap the field back to the stale
+      // `displayTitle`, dropping characters during fast typing.
+      setDisplayTitle(newTitle);
 
-        // Update ref AND state to preserve content
-        activeNoteRef.current = { ...activeNoteRef.current, title: newTitle };
+      // Update ref AND state to preserve content and keep the editor/list in sync.
+      activeNoteRef.current = { ...activeNoteRef.current, title: newTitle };
+      setActiveNote((prev) => (prev ? { ...prev, title: newTitle } : prev));
 
-        // Update activeNote state to keep editor content in sync
-        setActiveNote((prev) => (prev ? { ...prev, title: newTitle } : prev));
-
-        // Only update list for saved notes, not drafts (to prevent input focus issues)
-        if (!activeNoteRef.current.id?.startsWith("draft-")) {
-          updateNoteOptimistic(activeNoteRef.current.id, { title: newTitle });
-        }
-      });
+      // Only update list for saved notes, not drafts (to prevent input focus issues)
+      if (!activeNoteRef.current.id?.startsWith("draft-")) {
+        updateNoteOptimistic(activeNoteRef.current.id, { title: newTitle });
+      }
 
       // Clear typing flag after user stops typing
       setTimeout(() => {
@@ -923,7 +1003,7 @@ export function NotesWidget() {
       // Schedule background save (won't interrupt typing)
       scheduleBackgroundSave();
     },
-    [scheduleBackgroundSave],
+    [scheduleBackgroundSave, updateNoteOptimistic],
   );
 
   const handleTitleBlur = useCallback(() => {
@@ -1314,6 +1394,215 @@ export function NotesWidget() {
     showEditor();
   }, [handleCreateNew, showEditor]);
 
+  // ── Voice recording (mic → a new note that records in-editor, follows you as a toast) ──
+  const {
+    setOpenNoteId: setVoiceOpenNote,
+    setRecordingNoteTitle,
+    registerSink: registerVoiceSink,
+    start: startVoice,
+    isActive: voiceActive,
+    activeVoiceNoteId,
+  } = voice;
+
+  // Tell the recorder which note is on screen, so its pill knows which home to live in.
+  useEffect(() => {
+    setVoiceOpenNote(activeNote?.id ?? null);
+  }, [activeNote?.id, setVoiceOpenNote]);
+
+  // Publish the recording note's title for the away toast (live title if it's the open note).
+  useEffect(() => {
+    if (!voiceActive || !activeVoiceNoteId) {
+      setRecordingNoteTitle(null);
+      return;
+    }
+    const liveTitle = activeVoiceNoteId === activeNote?.id ? displayTitle : undefined;
+    const saved = notes.find((n) => n.id === activeVoiceNoteId)?.title;
+    const title = (liveTitle ?? saved ?? "").trim();
+    setRecordingNoteTitle(title || "Untitled");
+  }, [voiceActive, activeVoiceNoteId, activeNote?.id, displayTitle, notes, setRecordingNoteTitle]);
+
+  // Safety net: the note being voice-recorded must always be visible in the sidebar. The
+  // draft→persist→navigate handoff (and loadNotes races) can drop its row from `notes`, leaving
+  // the recording toast pointing at a note the user can't find. If it's the note we still hold
+  // in the ref, re-insert it; otherwise pull server truth once (which also clears stale phantoms).
+  const reconciledVoiceNoteRef = useRef<string | null>(null);
+  useEffect(() => {
+    const vId = activeVoiceNoteId;
+    if (!vId || vId.startsWith("draft-") || notes.some((n) => n.id === vId)) {
+      reconciledVoiceNoteRef.current = null;
+      return;
+    }
+    if (activeNoteRef.current?.id === vId) {
+      insertNoteAtIndex(activeNoteRef.current as Note, 0);
+      return;
+    }
+    if (reconciledVoiceNoteRef.current !== vId) {
+      reconciledVoiceNoteRef.current = vId;
+      loadNotes();
+    }
+  }, [activeVoiceNoteId, notes, insertNoteAtIndex, loadNotes]);
+
+  // Same, for a recording running in ANOTHER tab: pull that note into this tab's list once so its
+  // sidebar row (with the mirrored live timer) can show, even if it was created in the other tab.
+  const reconciledRemoteNoteRef = useRef<string | null>(null);
+  useEffect(() => {
+    const rId = voice.remoteRecording?.noteId;
+    if (!rId || notes.some((n) => n.id === rId)) {
+      reconciledRemoteNoteRef.current = null;
+      return;
+    }
+    if (reconciledRemoteNoteRef.current !== rId) {
+      reconciledRemoteNoteRef.current = rId;
+      loadNotes();
+    }
+  }, [voice.remoteRecording?.noteId, notes, loadNotes]);
+
+  // Where a finished recording lands: the transcript prepends into its note; errors leave a
+  // discoverable record; a discard deletes the note only if nothing else is in it.
+  const handleVoiceOutcome = useCallback(
+    (noteId: string, outcome: VoiceOutcome) => {
+      const isActiveNote = activeNoteIdRef.current === noteId;
+      const note = isActiveNote ? activeNoteRef.current : notes.find((n) => n.id === noteId);
+
+      if (outcome.kind === "discard") {
+        const title = (note?.title ?? "").trim();
+        const body = note?.content
+          ? deltaToPlainText(normalizeNoteContent(note.content)).trim()
+          : "";
+        // Delete only an otherwise-empty note; otherwise just drop the recording, keep the note.
+        if (title.length === 0 && body.length === 0) {
+          removeNoteOptimistic(noteId);
+          deleteNote.mutate(noteId).catch((e) => console.error("Failed to delete voice note:", e));
+          if (isActiveNote) handleCreateNew();
+        }
+        return;
+      }
+
+      const text =
+        outcome.kind === "text"
+          ? outcome.text
+          : outcome.reason === "permission_denied"
+            ? "⚠️ Microphone permission denied — recording not captured."
+            : outcome.reason === "out_of_credits"
+              ? "⚠️ Out of transcription credits — recording not transcribed."
+              : "⚠️ Transcription failed — recording not transcribed.";
+
+      const current = note?.content ? normalizeNoteContent(note.content) : EMPTY_QUILL_CONTENT;
+      // Where the transcript lands: at the start position if known (cursor / "/"), else append
+      // below for a continued recovery, else prepend to the top (the default).
+      const insertAt = outcome.kind === "text" ? outcome.at : undefined;
+      const appendBelow = outcome.kind === "text" && outcome.append === true;
+      const merged =
+        typeof insertAt === "number"
+          ? insertTranscriptDeltaAt(current as QuillDelta, text, insertAt)
+          : appendBelow
+            ? appendTranscriptDelta(current as QuillDelta, text)
+            : prependTranscriptDelta(current as QuillDelta, text);
+      updateNoteOptimistic(noteId, { content: merged });
+      updateNote
+        .mutate({ id: noteId, content: merged })
+        .catch((e) => console.error("Failed to save transcript:", e));
+      if (isActiveNote && activeNoteRef.current) {
+        const updated = { ...activeNoteRef.current, content: merged };
+        activeNoteRef.current = updated;
+        lastSavedContent.current = JSON.stringify(merged);
+        setActiveNote((prev) => (prev && prev.id === noteId ? { ...prev, content: merged } : prev));
+      }
+    },
+    [notes, updateNote, updateNoteOptimistic, removeNoteOptimistic, deleteNote, handleCreateNew],
+  );
+
+  useEffect(() => {
+    registerVoiceSink(handleVoiceOutcome);
+  }, [registerVoiceSink, handleVoiceOutcome]);
+
+  // Mic (in the editor): record into the OPEN note — no new note is spawned. A fresh draft is
+  // persisted first so the transcript has a stable id to land on.
+  // Last known caret index in the editor, so a voice note inserts where it was started.
+  const lastCaretRef = useRef<number | null>(null);
+  // Block index where the recording UI (and transcript) belongs, kept across away/back so the
+  // in-flow pill reappears in the right spot when you return to the note.
+  const voiceStartIndexRef = useRef<number | null>(null);
+  const [voicePillIndex, setVoicePillIndex] = useState<number | null>(null);
+
+  const handleStartVoiceNote = useCallback(async (atIndex?: number) => {
+    if (voiceActive) return; // one session at a time
+    // In an empty note the recording UI pins to the very top (index 0), with an empty block
+    // below it — never under a stray empty line. Once the note has text, it drops in at the
+    // "/" position or the live caret.
+    const content = activeNoteRef.current?.content;
+    const bodyEmpty = !content || deltaToPlainText(normalizeNoteContent(content)).trim() === "";
+    const insertAt = bodyEmpty ? 0 : (atIndex ?? lastCaretRef.current ?? 0);
+    voiceStartIndexRef.current = insertAt;
+    let noteId = activeNoteIdRef.current;
+    if (!noteId) return;
+    if (noteId.startsWith("draft-")) {
+      // Capture the draft id in a STABLE const. `noteId` is reassigned to the saved id below,
+      // and the setDraftNote updater runs later (next render) — if it closed over `noteId` it
+      // would compare against the real id, never clear the ghost, and the just-saved note
+      // (whose _clientKey === this draft id) would be skipped by the list dedupe and vanish
+      // from the sidebar while recording.
+      const draftId = noteId;
+      // Cancel the pending debounced save so the draft isn't created twice, then persist it now.
+      if (backgroundSaveTimeoutRef.current) clearTimeout(backgroundSaveTimeoutRef.current);
+      try {
+        const saved = await createNote.mutate({
+          title: (activeNoteRef.current?.title ?? "").trim(),
+          content: (activeNoteRef.current?.content as QuillDelta) ?? EMPTY_QUILL_CONTENT,
+          temporaryId: draftId,
+        });
+        const parsed = { ...saved, content: normalizeNoteContent(saved.content) } as Note;
+        activeNoteIdRef.current = saved.id;
+        activeNoteRef.current = parsed;
+        lastSavedContent.current = JSON.stringify(parsed.content);
+        lastSavedTitle.current = parsed.title || "";
+        setActiveNote(parsed);
+        setDraftNote((prev) => (prev && prev.id === draftId ? null : prev));
+        noteId = saved.id;
+      } catch (e) {
+        console.error("Failed to persist note before recording:", e);
+        toast({
+          title: "Couldn't start recording",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    await startVoice(noteId, insertAt != null ? { atIndex: insertAt } : undefined);
+  }, [voiceActive, createNote, startVoice, toast]);
+
+  // The pill lives in the editor when the active voice note is the note on screen.
+  const showInEditorPill =
+    voice.isActive &&
+    !!voice.activeVoiceNoteId &&
+    voice.activeVoiceNoteId === (activeNote?.id ?? null);
+
+  // Place the in-flow placeholder at the start index while recording this open note; clear it
+  // when the note isn't on screen (the away toast takes over) or the session ends.
+  useEffect(() => {
+    setVoicePillIndex(showInEditorPill ? voiceStartIndexRef.current : null);
+  }, [showInEditorPill]);
+  useEffect(() => {
+    if (!voice.isActive) voiceStartIndexRef.current = null;
+  }, [voice.isActive]);
+
+  // The editor's "/" menu. Voice note is the first action; more can be added here later.
+  const voiceSlashCommands = useMemo<SlashCommand[]>(
+    () => [
+      {
+        id: "voice",
+        label: "Voice note",
+        hint: "Record and transcribe into this note",
+        icon: <MicIcon size={18} />,
+        onSelect: (index?: number) => {
+          void handleStartVoiceNote(index);
+        },
+      },
+    ],
+    [handleStartVoiceNote],
+  );
+
   // Re-open the existing persistent draft in the editor (no new draft created), used when
   // the draft row is shown but a saved note is currently the active note.
   const openDraft = useCallback(() => {
@@ -1378,7 +1667,7 @@ export function NotesWidget() {
       <SimpleDropdownItem onClick={handleMakeTasksWithAi}>
         Make tasks with AI
       </SimpleDropdownItem>
-      <SimpleDropdownItem onClick={handleDeleteActiveNote} disabled={isNewNote}>
+      <SimpleDropdownItem onClick={handleDeleteActiveNote} disabled={isNewNote} variant="danger">
         Delete
       </SimpleDropdownItem>
       <div className={notesStyles.noteMetaMenu}>
@@ -1482,8 +1771,10 @@ export function NotesWidget() {
                       return true;
                     });
                     return uniqueRows.map(({ key, isDraft, isDraftActive, note }) => {
+                      // Reactive to the active-note STATE (not just the ref) so selection changes —
+                      // e.g. opening a note by clicking its recording toast — re-highlight the row.
                       const isActive =
-                        !isDraft && activeNoteIdRef.current === note.id;
+                        !isDraft && (activeNote?.id ?? activeNoteIdRef.current) === note.id;
                       return (
                         <NoteListItem
                           key={key}
@@ -1504,6 +1795,10 @@ export function NotesWidget() {
                               : () => handleDeleteNote(note.id as string)
                           }
                           collapsed={!isStacked && panelWidth < 100}
+                          isActiveRecording={
+                            (voice.isActive && voice.activeVoiceNoteId === note.id) ||
+                            (!voice.isActive && voice.remoteRecording?.noteId === note.id)
+                          }
                           isRecentlyUpdated={!isDraft && highlightedNoteId === note.id}
                           isEditing={
                             isDraft ? isDraftActive && isEditing : isActive && isEditing
@@ -1560,7 +1855,9 @@ export function NotesWidget() {
                           target.style.height = target.scrollHeight + "px";
                         }}
                         onKeyDown={(e) => {
-                          // Return moves from the heading into the note body (Apple Notes).
+                          // Return from the title drops a new empty block at the top of the body
+                          // and moves the caret into it (Notion-style) — above any existing
+                          // content, including the voice-note UI. Shift+Enter is left alone.
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
                             // Scope the lookup to this note's panel so it never grabs
@@ -1572,20 +1869,27 @@ export function NotesWidget() {
                               ".ql-editor",
                             ) as HTMLElement | null;
                             if (!editor) return;
-                            // Place the caret at the start of the body. A bare
-                            // editor.focus() is swallowed by Quill; committing a collapsed
-                            // selection range is what actually moves focus into it.
-                            const focusBody = () => {
-                              const sel = window.getSelection();
-                              const range = document.createRange();
-                              range.selectNodeContents(editor);
-                              range.collapse(true);
-                              sel?.removeAllRanges();
-                              sel?.addRange(range);
-                              editor.focus();
-                            };
-                            // Defer one frame past the title's blur-save re-render.
-                            requestAnimationFrame(focusBody);
+                            // The editor inserts the block + focuses itself (its Quill instance
+                            // lives in @cleartab/ui); defer one frame past the title's blur-save.
+                            requestAnimationFrame(() => {
+                              editor.dispatchEvent(new CustomEvent("notes:insert-top-block"));
+                            });
+                          }
+                          // ArrowDown from the last line of the title moves into the body (first
+                          // editable line, skipping the voice-note UI) — pure navigation.
+                          if (e.key === "ArrowDown" && !e.shiftKey) {
+                            const ta = e.currentTarget as HTMLTextAreaElement;
+                            const caretOnLastLine =
+                              ta.value.indexOf("\n", ta.selectionEnd) === -1;
+                            if (!caretOnLastLine) return;
+                            e.preventDefault();
+                            const panel = (e.currentTarget as HTMLElement).closest(
+                              '[class*="notesContentPanel"]',
+                            );
+                            const editor = (panel ?? document).querySelector(
+                              ".ql-editor",
+                            ) as HTMLElement | null;
+                            editor?.dispatchEvent(new CustomEvent("notes:focus-body-start"));
                           }
                         }}
                         onBlur={handleTitleBlur}
@@ -1602,7 +1906,10 @@ export function NotesWidget() {
                         aria-label="Close"
                       />
                     ) : (
-                      actionsDropdown
+                      <>
+                        <VoiceMicButton onStart={handleStartVoiceNote} />
+                        {actionsDropdown}
+                      </>
                     )}
                   </div>
                 </div>
@@ -1682,6 +1989,47 @@ export function NotesWidget() {
                   }
                 }}
               >
+                {!voice.isActive &&
+                voice.remoteRecording &&
+                voice.remoteRecording.noteId === activeNote?.id ? (
+                  <RemoteRecordingCard
+                    title={voice.remoteRecording.title}
+                    duration={voice.remoteRecording.duration}
+                    paused={voice.remoteRecording.paused}
+                    onFinish={voice.finishRemoteRecording}
+                    onDiscard={voice.discardRemoteRecording}
+                  />
+                ) : null}
+                {voice.recovery && voice.recovery.noteId === activeNote?.id ? (
+                  <div
+                    className={notesStyles.inNoteTranscribingCard}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className={notesStyles.inNoteTranscribingTitle}>Recovered voice note</span>
+                    <p className={notesStyles.inNoteSubtitle}>
+                      We saved an unfinished recording. Transcribe it, keep recording, or discard it.
+                    </p>
+                    {voice.recoveryAudioUrl ? (
+                      <audio
+                        className={notesStyles.recoveredAudio}
+                        src={voice.recoveryAudioUrl}
+                        controls
+                        preload="metadata"
+                      />
+                    ) : null}
+                    <div className={notesStyles.recoveredActions}>
+                      <Button size="sm" onClick={voice.recoverNow}>
+                        Transcribe
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={voice.continueRecovery}>
+                        Continue recording
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={voice.discardRecovery}>
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 {(() => {
                   const activeContent = activeNoteRef.current?.content || activeNote?.content;
                   let contentObj = activeContent;
@@ -1705,10 +2053,20 @@ export function NotesWidget() {
                           : engine === "gemini"
                             ? "Transcription using Gemini (cloud)"
                             : "Transcription in progress";
+                    // For the note being transcribed right now, follow the live phase
+                    // (download → transcribe) instead of a static label.
+                    const livePhase =
+                      voice.activeVoiceNoteId === activeNote?.id ? voice.transcribePhase : null;
+                    const transcribeTitle =
+                      livePhase?.kind === "downloading"
+                        ? `Downloading model… ${livePhase.percent}%`
+                        : livePhase?.kind === "download-complete"
+                          ? "Download complete"
+                          : "Transcribing voice note...";
                     return (
                       <div className={notesStyles.inNoteTranscribingCard}>
                         <span className={notesStyles.inNoteTranscribingTitle}>
-                          Transcribing voice note...
+                          {transcribeTitle}
                         </span>
                         <div className={notesStyles.inNoteProgressTrack}>
                           <div className={notesStyles.inNoteProgressFill} />
@@ -1779,11 +2137,21 @@ export function NotesWidget() {
                           activeNoteRef.current.id,
                         );
 
-                        // Update our data silently in background - NO STATE UPDATES
+                        // Update our data silently in background - NO editor state updates
                         activeNoteRef.current = {
                           ...activeNoteRef.current,
                           content,
                         };
+
+                        // Keep the sidebar preview live as the user types, matching the title
+                        // (which optimistically updates the list on every keystroke). This only
+                        // touches the list row in `notes`, not the editor; the editor's value-
+                        // sync skips re-applying content while it has focus, so the caret is never
+                        // disturbed. Drafts aren't in `notes` yet (they become a real note ~2s in
+                        // via the background save), so this applies once saved.
+                        if (!activeNoteRef.current.id?.startsWith("draft-")) {
+                          updateNoteOptimistic(activeNoteRef.current.id as string, { content });
+                        }
 
                         // Save immediately on every change (debounced internally)
                         scheduleBackgroundSave();
@@ -1791,6 +2159,21 @@ export function NotesWidget() {
                       editable={true}
                       onOpenAiChat={askAboutText}
                       onCreateTask={handleCreateTaskFromSelection}
+                      slashCommands={voiceSlashCommands}
+                      onCaretChange={(i) => {
+                        lastCaretRef.current = i;
+                      }}
+                      voicePillIndex={voicePillIndex}
+                      voicePill={<RecordingPill variant="inline" />}
+                      onArrowUpAtTop={() => {
+                        // ArrowUp from the top of the body moves focus up into the title.
+                        const el = titleInputRef.current;
+                        if (!el) return false;
+                        el.focus();
+                        const end = el.value.length;
+                        el.setSelectionRange(end, end);
+                        return true;
+                      }}
                       className={notesStyles.notesEditorContainer}
                     />
                   );

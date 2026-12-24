@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import styles from './hero-grid.module.css'
 import { HERO_GRID_WIDGETS } from './widgets'
 
@@ -20,10 +20,18 @@ import { HERO_GRID_WIDGETS } from './widgets'
  * cleanly on itself.
  */
 
+/** TEMP (inspection): when false, the camera-fly is frozen and the whole field
+ *  is shown scaled down so every widget is visible at once. Set back to true to
+ *  restore the animation. STATIC_SCALE tunes how far out the frozen view sits. */
+const ANIMATE = false
+const STATIC_SCALE = 0.3
+
 /** Grid scale when landed/zoomed in on a widget, and the (lower) scale the
- *  camera dips to mid-flight so it zooms out while travelling. */
-const ZOOM_HOLD = 1.5
-const ZOOM_TRAVEL = 1.0
+ *  camera dips to mid-flight so it zooms out while travelling. Kept modest now
+ *  the widgets span real 2×2 / 1×2 proportions — a hard zoom would overfill the
+ *  screen with a single card, so we hold a touch above 1 and dip well below it. */
+const ZOOM_HOLD = 1.1
+const ZOOM_TRAVEL = 0.72
 /** Seconds to rest on each widget / to fly between two. */
 const HOLD = 2.5
 const TRAVEL = 3.2
@@ -86,6 +94,12 @@ export function HeroGrid() {
     const grid = gridRef.current
     if (!grid) return
 
+    // TEMP: freeze + zoom out to inspect the whole field (see ANIMATE above).
+    if (!ANIMATE) {
+      grid.style.transform = `translate3d(0, 0, 0) scale(${STATIC_SCALE})`
+      return
+    }
+
     // Respect reduced motion: leave the grid at the overview pose, no loop.
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (reduce?.matches) {
@@ -144,7 +158,7 @@ export function HeroGrid() {
         return { ox: c.offsetLeft + c.offsetWidth / 2 - gcx, oy: c.offsetTop + c.offsetHeight / 2 - gcy }
       })
       const used = new Set<number>()
-      return anchors.map((a) => {
+      const shots: Stop[] = anchors.map((a) => {
         let best = 0
         let bestD = Infinity
         for (let i = 0; i < n; i++) {
@@ -166,6 +180,40 @@ export function HeroGrid() {
           card: best,
         }
       })
+
+      // Make sure the tour lands on BOTH Notes variants: a note being written
+      // (`write`, sidebar open) and text highlighted with the toolbar (`format`,
+      // sidebar collapsed). If the diamond snap missed one, swap the nearest
+      // non-Notes stop for the closest matching card so the geometry barely moves.
+      const beatOf = (i: number) => (cards[i] as HTMLElement).dataset.notes
+      const pinned = new Set<number>()
+      shots.forEach((s, k) => { if (beatOf(s.card)) pinned.add(k) })
+      const ensureBeat = (want: string) => {
+        if (shots.some((s) => beatOf(s.card) === want)) return
+        let ci = -1
+        let cBest = Infinity
+        for (let i = 0; i < n; i++) {
+          if (beatOf(i) !== want) continue
+          const d = pos[i].ox * pos[i].ox + pos[i].oy * pos[i].oy // nearest to centre → stays in view
+          if (d < cBest) { cBest = d; ci = i }
+        }
+        if (ci < 0) return
+        let si = -1
+        let sBest = Infinity
+        for (let k = 0; k < shots.length; k++) {
+          if (pinned.has(k)) continue
+          const dx = pos[shots[k].card].ox - pos[ci].ox
+          const dy = pos[shots[k].card].oy - pos[ci].oy
+          const d = dx * dx + dy * dy
+          if (d < sBest) { sBest = d; si = k }
+        }
+        if (si < 0) return
+        shots[si] = { ...shots[si], ox: pos[ci].ox, oy: pos[ci].oy, card: ci }
+        pinned.add(si)
+      }
+      ensureBeat('write')
+      ensureBeat('format')
+      return shots
     }
 
     const frame = (now: number) => {
@@ -232,14 +280,17 @@ export function HeroGrid() {
     <div className={styles.viewport} aria-hidden="true">
       <div className={styles.plane}>
         <div ref={gridRef} className={styles.grid}>
-          {HERO_GRID_WIDGETS.map(({ id, Widget, rows, beat }, i) => (
+          {HERO_GRID_WIDGETS.map(({ id, Widget, cols, rows, beat, collapsedSidebar }, i) => (
             <div
               key={id}
               className={styles.card}
+              data-cols={cols}
               data-rows={rows}
+              data-notes={beat || undefined}
               data-active={i === activeCard ? 'true' : undefined}
+              style={{ '--card-cols': cols, '--card-rows': rows } as CSSProperties}
             >
-              <Widget active={i === activeCard} beat={beat} />
+              <Widget active={i === activeCard} beat={beat} collapsedSidebar={collapsedSidebar} />
             </div>
           ))}
         </div>

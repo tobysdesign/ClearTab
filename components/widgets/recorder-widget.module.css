@@ -1260,7 +1260,7 @@
 .choiceDialog {
     position: relative;
     z-index: var(--z-overlay);
-    width: min(460px, 100%);
+    width: min(640px, 94vw);
     box-sizing: border-box;
     background: #141416;
     border: 1px solid rgba(255, 255, 255, 0.12);

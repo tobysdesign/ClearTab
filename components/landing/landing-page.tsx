@@ -26,6 +26,9 @@ import { WorksAnywhere } from './works-anywhere'
 import { DemoEmbed } from './demo-embed'
 import styles from './landing-page.module.css'
 
+// TODO: swap for the real Chrome Web Store listing URL once the extension is published.
+const CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/cleartab'
+
 const PROOF_POINTS = [
   { icon: LockIcon, text: 'Private, on-device AI' },
   { icon: CalendarIcon, text: 'Every calendar, one view' },
@@ -52,7 +55,7 @@ const AI_POINTS = [
 ]
 
 const ANYWHERE_CARDS = [
-  { title: 'Chrome new tab.', body: 'With the ClearTab extension, every new tab opens on your dashboard. Coming soon to the Chrome Web Store.' },
+  { title: 'Chrome new tab.', body: 'Add the ClearTab extension and every new tab opens straight on your dashboard.' },
   { title: 'Your homepage.', body: 'Set cleartab.app/tab as the start page in Chrome, Safari, Firefox or Edge. Safari can open it in every new tab too.' },
   { title: 'Your phone.', body: 'Add it to your home screen and it opens like an app, stacked into one column.' },
   { title: 'Your work computer.', body: 'Nothing to install. Sign in with Google in the browser and your day is there.' },
@@ -105,7 +108,7 @@ const FAQS = [
   },
   {
     q: 'Which browsers does it work in?',
-    a: 'Any modern browser, on a computer or a phone. The AI assistant needs desktop Chrome 138 or later. The Chrome extension, which opens ClearTab in every new tab, is coming soon.',
+    a: 'Any modern browser, on a computer or a phone. The AI assistant needs desktop Chrome 138 or later. The Chrome extension opens ClearTab in every new tab you open.',
   },
   {
     q: 'Can I make it my homepage?',
@@ -155,6 +158,27 @@ function GoogleMark() {
   )
 }
 
+function ChromeMark() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.25" />
+      <circle cx="12" cy="12" r="3.6" />
+      <path d="M12 8.4V2.75" />
+      <path d="m15.12 13.8 4.88 2.8" />
+      <path d="m8.88 13.8-4.88 2.8" />
+    </svg>
+  )
+}
+
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false)
   return (
@@ -186,13 +210,27 @@ export function LandingPage() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const primaryCta = user ? (
-    <Link href="/tab" className={styles.primaryButton}>Open ClearTab</Link>
+  const installCta = (
+    <a href={CHROME_STORE_URL} className={styles.primaryButton} target="_blank" rel="noreferrer">
+      <ChromeMark />
+      Add to Chrome
+    </a>
+  )
+
+  const signInCta = user ? (
+    <Link href="/tab" className={styles.secondaryButton}>Open ClearTab</Link>
   ) : (
-    <button type="button" className={styles.primaryButton} onClick={() => signIn('google')}>
+    <button type="button" className={styles.secondaryButton} onClick={() => signIn('google')}>
       <GoogleMark />
       Sign in with Google
     </button>
+  )
+
+  const heroCtas = (
+    <>
+      {installCta}
+      {signInCta}
+    </>
   )
 
   return (
@@ -220,19 +258,19 @@ export function LandingPage() {
       <main>
         {/* Hero */}
         <section className={styles.hero}>
+          <div className={styles.heroFold}>
           <HeroGrid />
           <div className={styles.heroCopy}>
             <AppIcon size={72} className={`${styles.heroMark} ${styles.enter1}`} />
             <h1 className={styles.heroTitle}>
-              <span className={`${styles.strong} ${styles.enter1}`}>Drift off. Land back on track. </span>
-              <span className={`${styles.muted} ${styles.enter2}`}>
-                Every new tab opens on your tasks, notes and all your calendars, in your order, with a private AI assistant
-                that runs on your device.
-              </span>
+              <span className={`${styles.strong} ${styles.enter1}`}>Open a tab. Capture your day.</span>
             </h1>
+            <p><span className={`${styles.enter2}`}>
+              Notes, tasks and every Google calendar on one page, with a private AI assistant that runs on your device.
+              </span></p>
+
             <div className={`${styles.heroActions} ${styles.enter3}`}>
-              {primaryCta}
-              <a href="#anywhere" className={styles.secondaryButton}>Make it your homepage</a>
+              {heroCtas}
             </div>
             <ul className={`${styles.proofList} ${styles.enter3}`}>
               {PROOF_POINTS.map(({ icon: Icon, text }) => (
@@ -242,6 +280,7 @@ export function LandingPage() {
                 </li>
               ))}
             </ul>
+          </div>
           </div>
 
           <div className={`${styles.heroStage} ${styles.enter4}`}>
@@ -418,7 +457,7 @@ export function LandingPage() {
           <h2 className={styles.closingTitle}>
             <span className={styles.strong}>Next time you drift, land here.</span>
           </h2>
-          <div className={styles.heroActions}>{primaryCta}</div>
+          <div className={styles.heroActions}>{heroCtas}</div>
         </section>
         </div>
       </main>

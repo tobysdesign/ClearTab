@@ -50,6 +50,15 @@ export function deltaToPlainText(delta: QuillDelta): string {
       if ("insert" in op && typeof op.insert === "string") {
         return op.insert;
       }
+      // A soft line break (Shift+Enter) reads as a newline in plain text / previews.
+      if (
+        "insert" in op &&
+        op.insert &&
+        typeof op.insert === "object" &&
+        "softbreak" in (op.insert as Record<string, unknown>)
+      ) {
+        return "\n";
+      }
       return "";
     })
     .join("")

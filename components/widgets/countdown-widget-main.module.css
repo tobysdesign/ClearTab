@@ -55,21 +55,22 @@
 }
 
 .numberSection {
-    /* layout */
+    /* layout — big number on the left, the stacked "Days until / <event>" label
+       beside it on the right */
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
     width: 100%;
 }
 
 .labelRow {
-    /* layout */
+    /* layout — stack "Days until" over the event name on its own line */
     display: flex;
-    gap: 3px;
-    align-items: baseline;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
     line-height: 1.2em;
-    white-space: nowrap;
-    flex-wrap: nowrap;
 }
 
 .number {

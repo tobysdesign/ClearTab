@@ -50,10 +50,13 @@ export interface ButtonProps
   asChild?: boolean;
   tooltipLabel?: string;
   shortcut?: string;
+  /** Which z-index band the tooltip sits in — use "overlay" for buttons that live above the
+   *  ground (e.g. the recording toast) so the tooltip clears them. Defaults to "ground". */
+  tooltipBand?: "ground" | "overlay";
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, mini, asChild = false, tooltipLabel, shortcut, title, ...props }, ref) => {
+  ({ className, variant, size, mini, asChild = false, tooltipLabel, shortcut, tooltipBand = "ground", title, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
     const contentLabel = tooltipLabel || (props["aria-label"] as string) || title || "";
     const hasTooltip = Boolean(contentLabel || shortcut);
@@ -78,7 +81,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <Tooltip>
         <TooltipTrigger asChild>{buttonEl}</TooltipTrigger>
-        <TooltipContent>
+        <TooltipContent band={tooltipBand}>
           <span>{contentLabel}</span>
           {shortcut ? <TooltipShortcut>{shortcut}</TooltipShortcut> : null}
         </TooltipContent>

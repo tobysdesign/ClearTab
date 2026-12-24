@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import styles from "./charcoal-wave.module.css";
 
 type Circle = {
@@ -15,8 +15,12 @@ type Circle = {
 
 export function CharcoalWave() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // If WebGL is lost (e.g. the tab sat idle for a long time), a lost drawing buffer can
+  // composite as white. Swap to a plain charcoal fill instead of fighting to restore it.
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (failed) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -29,6 +33,15 @@ export function CharcoalWave() {
       stencil: false,
     });
     if (!gl) return;
+
+    // A lost context (idle tab, GPU reset) stops rendering and can show as white — drop to
+    // the CSS charcoal fallback instead. preventDefault keeps the door open for restoration.
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(rafId);
+      setFailed(true);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
 
     // Tunables
     const reduceMotion =
@@ -418,6 +431,7 @@ export function CharcoalWave() {
     // Cleanup
     return () => {
       cancelAnimationFrame(rafId);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       document.removeEventListener("visibilitychange", onVis as any);
       window.removeEventListener("resize", onResize as any);
       window.removeEventListener("mousemove", onMouseMove as any);
@@ -427,7 +441,9 @@ export function CharcoalWave() {
       const lose = gl.getExtension("WEBGL_lose_context");
       lose?.loseContext();
     };
-  }, []);
+  }, [failed]);
 
+  // On context loss, a plain charcoal fill (same fixed full-screen layer) replaces the canvas.
+  if (failed) return <div className={styles.canvas} aria-hidden />;
   return <canvas ref={canvasRef} className={styles.canvas} />;
 }

@@ -3,12 +3,12 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { usePreferences } from '@/hooks/use-preferences'
 import type { PanelNode, DropZone } from '@/lib/panel-tree'
-import { presetToTree, moveWidget, setSizesByVisibleLeaves } from '@/lib/panel-tree'
+import { presetToTree, moveWidget, setSizesByVisibleLeaves, pruneUnknownWidgets } from '@/lib/panel-tree'
 import { apiFetch } from '@/lib/api-fetch'
 
-export type BetaPresetLayout = 'notetaker' | 'even' | 'taskmaster' | 'minimal' | 'custom'
+export type BetaPresetLayout = 'notetaker' | 'even' | 'taskmaster' | 'custom'
 
-export type WidgetId = 'notes' | 'tasks' | 'schedule' | 'weather' | 'recorder' | 'countdown'
+export type WidgetId = 'notes' | 'tasks' | 'schedule' | 'weather' | 'countdown'
 
 export interface CustomLayoutState {
   tree: PanelNode | null
@@ -25,9 +25,13 @@ export const WIDGET_METADATA: Record<WidgetId, WidgetMeta> = {
   tasks: { id: 'tasks', name: 'Tasks', icon: '✓' },
   schedule: { id: 'schedule', name: 'Schedule', icon: '📅' },
   weather: { id: 'weather', name: 'Weather', icon: '☁️' },
-  recorder: { id: 'recorder', name: 'voice note', icon: '🎙️' },
   countdown: { id: 'countdown', name: 'Counter', icon: '⏳' },
 }
+
+// A saved custom layout can still name a widget we've since removed (e.g. the old
+// 'recorder'); this guards the tree load so an unknown id is pruned, not rendered.
+const isKnownWidget = (id: string): boolean =>
+  Object.prototype.hasOwnProperty.call(WIDGET_METADATA, id)
 
 export type WidgetVisibilityState = Record<WidgetId, boolean>
 
@@ -36,7 +40,6 @@ export const DEFAULT_WIDGET_STATE: WidgetVisibilityState = {
   tasks: true,
   schedule: true,
   weather: true,
-  recorder: true,
   countdown: true,
 }
 
@@ -45,9 +48,10 @@ export const DEFAULT_WIDGET_STATE: WidgetVisibilityState = {
 // preset's tree still contains all widgets, so any one toggled on has a slot.
 export const PRESET_DEFAULT_VISIBILITY: Record<Exclude<BetaPresetLayout, 'custom'>, WidgetVisibilityState> = {
   notetaker: DEFAULT_WIDGET_STATE,
+  // Layout 2: everything on.
   even: DEFAULT_WIDGET_STATE,
-  taskmaster: { notes: true, tasks: true, schedule: false, weather: false, recorder: false, countdown: false },
-  minimal: DEFAULT_WIDGET_STATE,
+  // Layout 3: Schedule | Notes | Tasks; Weather + Countdown off by default.
+  taskmaster: { notes: true, tasks: true, schedule: true, weather: false, countdown: false },
 }
 
 export type DockPosition = 'top' | 'left' | 'right' | 'bottom'
@@ -78,19 +82,14 @@ export const LAYOUT_PRESET_METADATA: Record<BetaPresetLayout, LayoutPresetMeta> 
     description: 'Notes tall on left, Tasks top right, utilities grid below',
   },
   even: {
-    name: 'Even',
+    name: 'Overview',
     id: 'even',
-    description: 'Notes & Tasks balanced top row, 4 utilities evenly split below',
+    description: 'Notes, then Weather over Schedule, then Tasks over Countdown — everything in three columns',
   },
   taskmaster: {
     name: 'Focus',
     id: 'taskmaster',
-    description: 'Tasks left, Notes wide right. Utilities hidden by default — toggle any on',
-  },
-  minimal: {
-    name: 'Minimal',
-    id: 'minimal',
-    description: 'Notes & Tasks top row, 4 utilities in a single slim row below',
+    description: 'Schedule, Notes and Tasks across three columns; Weather & Countdown hidden — toggle on to pair them back',
   },
   custom: {
     name: 'Custom',
@@ -115,7 +114,7 @@ export function useBetaWidgets() {
     if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
       try {
         const stored = window.localStorage.getItem(PRESET_LAYOUT_KEY) as BetaPresetLayout | null
-        if (stored === 'notetaker' || stored === 'even' || stored === 'taskmaster' || stored === 'minimal' || stored === 'custom') {
+        if (stored === 'notetaker' || stored === 'even' || stored === 'taskmaster' || stored === 'custom') {
           return stored
         }
       } catch {}
@@ -145,7 +144,7 @@ export function useBetaWidgets() {
         if (stored) {
           const parsed = JSON.parse(stored) as CustomLayoutState
           if (parsed && (parsed.tree === null || typeof parsed.tree === 'object')) {
-            return parsed
+            return { tree: parsed.tree ? pruneUnknownWidgets(parsed.tree, isKnownWidget) : null }
           }
         }
       } catch (e) {
@@ -167,10 +166,13 @@ export function useBetaWidgets() {
     const data = preferences
     const isPreset =
       data.layout === 'notetaker' || data.layout === 'even' ||
-      data.layout === 'taskmaster' || data.layout === 'minimal' || data.layout === 'custom'
+      data.layout === 'taskmaster' || data.layout === 'custom'
     const nextLayout: BetaPresetLayout = isPreset ? data.layout : presetLayout
     const nextWidgets = data.widgets && typeof data.widgets === 'object' ? { ...widgets, ...data.widgets } : widgets
-    const nextCustom = data.customLayout && typeof data.customLayout === 'object' ? data.customLayout : customLayout
+    const nextCustom =
+      data.customLayout && typeof data.customLayout === 'object'
+        ? { tree: data.customLayout.tree ? pruneUnknownWidgets(data.customLayout.tree, isKnownWidget) : null }
+        : customLayout
 
     // Only replace state that actually differs. New objects with the same content
     // rebuilt the panel tree and re-laid out the whole dashboard (layout shift).

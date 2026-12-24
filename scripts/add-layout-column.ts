@@ -15,7 +15,7 @@ async function migrate() {
     `;
     await client`
       ALTER TABLE user_preferences
-      ADD COLUMN IF NOT EXISTS widgets jsonb DEFAULT '{"notes":true,"tasks":true,"schedule":true,"weather":true,"recorder":true,"countdown":true}'::jsonb;
+      ADD COLUMN IF NOT EXISTS widgets jsonb DEFAULT '{"notes":true,"tasks":true,"schedule":true,"weather":true,"countdown":true}'::jsonb;
     `;
     await client`
       ALTER TABLE user_preferences

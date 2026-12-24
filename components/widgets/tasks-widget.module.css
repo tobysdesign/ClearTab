@@ -5,6 +5,26 @@
     position: relative;
 }
 
+/* Todo / Complete segmented toggle in the header (demo). */
+.taskTabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.taskTab {
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.45);
+    padding: 4px 12px;
+    border-radius: 999px;
+}
+
+.taskTabActive {
+    background: #262626;
+    color: #ffffff;
+}
+
 /* Mini view (short widgets): next open task + remaining count on one line.
    Matches the Counter/Schedule mini layouts. */
 .tasksMiniContainer {

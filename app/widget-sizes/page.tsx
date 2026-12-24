@@ -20,7 +20,6 @@ import { ScheduleWidget } from "@/components/widgets/schedule-widget";
 import { TasksWidget } from "@/components/widgets/tasks-widget";
 import { NotesWidget } from "@/components/widgets/notes-widget";
 import { WeatherWidgetNew } from "@/components/widgets/weather-widget-new";
-import { RecorderWidget } from "@/components/widgets/recorder-widget";
 
 if (typeof window !== "undefined") {
   sandboxDemo();
@@ -71,7 +70,6 @@ const WIDGETS: Array<[string, () => React.ReactNode]> = [
   ["Schedule", () => <ScheduleWidget />],
   ["Tasks", () => <TasksWidget searchQuery="" />],
   ["Weather", () => <WeatherWidgetNew />],
-  ["Recorder", () => <RecorderWidget />],
   ["Notes", () => <NotesWidget />],
 ];
 

@@ -13,13 +13,13 @@
 }
 
 .addButton.addButton.addButton:hover {
-  border-color: #3a3a3a;
+  border-color: #6e6e6e;
   background: #1a1a1a;
-  color: #cfcfcf;
+  color: #e5e5e5;
 }
 
 .addButton.addButton.addButton:active {
-  border-color: #7b7b7b;
+  border-color: #8a8a8a;
   background: #1a1a1a;
-  color: #e5e5e5;
+  color: #f0f0f0;
 }

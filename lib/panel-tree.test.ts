@@ -1,26 +1,26 @@
 import { describe, it, expect } from 'vitest'
-import { notetakerToTree, taskmasterToTree, evenToTree, minimalToTree, presetToTree } from './panel-tree'
+import { notetakerToTree, taskmasterToTree, evenToTree, presetToTree } from './panel-tree'
 import { findPath, swapWidgets } from './panel-tree'
 import { splitWidgetIn, moveWidget } from './panel-tree'
 import { collapseForVisibility } from './panel-tree'
 import type { PanelNode, WidgetId } from './panel-tree'
 
 describe('preset to tree converters', () => {
-  it('notetakerToTree puts notes on the left and a 2x2 utility grid on the right', () => {
+  it('notetakerToTree puts Notes on the left and Tasks over Schedule|(Weather/Countdown) on the right', () => {
     const tree = notetakerToTree()
     expect(tree).toEqual({
-      type: 'split', direction: 'row', sizes: [48, 52],
+      type: 'split', direction: 'row', sizes: [62, 38],
       children: [
         { type: 'widget', id: 'notes' },
         {
-          type: 'split', direction: 'column', sizes: [34, 66],
+          type: 'split', direction: 'column', sizes: [42, 58],
           children: [
             { type: 'widget', id: 'tasks' },
             {
-              type: 'split', direction: 'column', sizes: [50, 50],
+              type: 'split', direction: 'row', sizes: [55, 45],
               children: [
-                { type: 'split', direction: 'row', sizes: [50, 50], children: [{ type: 'widget', id: 'schedule' }, { type: 'widget', id: 'weather' }] },
-                { type: 'split', direction: 'row', sizes: [50, 50], children: [{ type: 'widget', id: 'countdown' }, { type: 'widget', id: 'recorder' }] },
+                { type: 'widget', id: 'schedule' },
+                { type: 'split', direction: 'column', sizes: [50, 50], children: [{ type: 'widget', id: 'weather' }, { type: 'widget', id: 'countdown' }] },
               ],
             },
           ],
@@ -29,27 +29,19 @@ describe('preset to tree converters', () => {
     })
   })
 
-  it('taskmasterToTree puts tasks on the left where notetaker puts notes', () => {
+  it('taskmasterToTree leads with Schedule (and tucked Weather) on the left and Notes in the middle', () => {
     const tree = taskmasterToTree()
     if (tree.type !== 'split') throw new Error('expected split')
-    expect(tree.children[0]).toEqual({ type: 'widget', id: 'tasks' })
+    expect(findPath(tree, 'schedule')?.[0]).toBe(0)
+    expect(findPath(tree, 'weather')?.[0]).toBe(0)
+    expect(findPath(tree, 'notes')).toEqual([1, 0])
   })
 
-  it('evenToTree puts notes and tasks side by side on top, 60/40 over the utility row', () => {
+  it('evenToTree leads with Notes and lays the rest out across columns', () => {
     const tree = evenToTree()
     if (tree.type !== 'split') throw new Error('expected split')
-    expect(tree.direction).toBe('column')
-    expect(tree.sizes).toEqual([60, 40])
-    expect(tree.children[0]).toEqual({
-      type: 'split', direction: 'row', sizes: [50, 50],
-      children: [{ type: 'widget', id: 'notes' }, { type: 'widget', id: 'tasks' }],
-    })
-  })
-
-  it("minimalToTree splits 90/10 top-content over the mini utility strip (not evenToTree's 60/40)", () => {
-    const tree = minimalToTree()
-    if (tree.type !== 'split') throw new Error('expected split')
-    expect(tree.sizes).toEqual([90, 10])
+    expect(tree.direction).toBe('row')
+    expect(tree.children[0]).toEqual({ type: 'widget', id: 'notes' })
   })
 
   it('presetToTree dispatches to the matching converter', () => {
@@ -59,9 +51,9 @@ describe('preset to tree converters', () => {
 })
 
 describe('findPath', () => {
-  it('finds the path to a leaf nested inside the utility grid', () => {
+  it('finds the path to a deeply nested leaf', () => {
     const tree = notetakerToTree()
-    expect(findPath(tree, 'weather')).toEqual([1, 1, 0, 1])
+    expect(findPath(tree, 'weather')).toEqual([1, 1, 1, 0])
   })
 
   it('returns null for a widget not present in the tree', () => {
@@ -93,9 +85,9 @@ describe('swapWidgets', () => {
 describe('splitWidgetIn', () => {
   it('dropping on the left edge of weather inserts the dragged widget to its left', () => {
     const tree = notetakerToTree()
-    const result = splitWidgetIn(tree, 'recorder', 'weather', 'left')
+    const result = splitWidgetIn(tree, 'countdown', 'weather', 'left')
     const weatherParentPath = findPath(result, 'weather')!.slice(0, -1)
-    expect(findPath(result, 'recorder')).toEqual([...weatherParentPath, 0])
+    expect(findPath(result, 'countdown')).toEqual([...weatherParentPath, 0])
     expect(findPath(result, 'weather')).toEqual([...weatherParentPath, 1])
   })
 
@@ -114,7 +106,7 @@ describe('moveWidget', () => {
 
   it('dispatches edge drops to splitWidgetIn', () => {
     const tree = notetakerToTree()
-    expect(moveWidget(tree, 'recorder', 'weather', 'left')).toEqual(splitWidgetIn(tree, 'recorder', 'weather', 'left'))
+    expect(moveWidget(tree, 'countdown', 'weather', 'left')).toEqual(splitWidgetIn(tree, 'countdown', 'weather', 'left'))
   })
 
   it('is a no-op when dragging a widget onto itself', () => {

@@ -9,7 +9,6 @@ import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { WeatherWidgetNew } from '@/components/widgets/weather-widget-new'
-import { RecorderWidget } from '@/components/widgets/recorder-widget'
 import { ScheduleWidget } from '@/components/widgets/schedule-widget'
 import { CountdownWidget } from '@/components/widgets/countdown-widget-main'
 import { useDockPadding } from '@/hooks/use-dock-padding'
@@ -86,25 +85,19 @@ export function ResizableBentoGrid({
               {/* Bottom Row */}
               <Panel defaultSize={50} minSize={8}>
                 <PanelGroup direction="horizontal" className="panel-group">
-                  <Panel defaultSize={25} style={{ overflow: 'visible' }}>
+                  <Panel defaultSize={33} style={{ overflow: 'visible' }}>
                     <motion.div {...motionProps(0.75)} className="panel-motion">
                       <WeatherWidgetNew />
                     </motion.div>
                   </Panel>
                   <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-                  <Panel defaultSize={25}>
-                    <motion.div {...motionProps(0.85)} className="panel-motion">
-                      <RecorderWidget />
-                    </motion.div>
-                  </Panel>
-                  <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-                  <Panel defaultSize={25}>
+                  <Panel defaultSize={33}>
                     <motion.div {...motionProps(1)} className="panel-motion">
                       <CountdownWidget />
                     </motion.div>
                   </Panel>
                   <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-                  <Panel defaultSize={25}>
+                  <Panel defaultSize={34}>
                     <motion.div {...motionProps(1.25)} className="panel-motion">
                       <ScheduleWidget />
                     </motion.div>
@@ -142,25 +135,19 @@ export function ResizableBentoGrid({
         {/* Bottom Row */}
         <Panel defaultSize={50} minSize={8}>
           <PanelGroup direction="horizontal" className="panel-group">
-            <Panel defaultSize={25}>
+            <Panel defaultSize={30}>
               <motion.div {...motionProps(0.75)} className="panel-motion">
                 <WeatherWidgetNew />
               </motion.div>
             </Panel>
             <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-            <Panel defaultSize={17}>
-              <motion.div {...motionProps(0.85)} className="panel-motion">
-                <RecorderWidget />
-              </motion.div>
-            </Panel>
-            <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-            <Panel defaultSize={17}>
+            <Panel defaultSize={20}>
               <motion.div {...motionProps(1)} className="panel-motion">
                 <CountdownWidget />
               </motion.div>
             </Panel>
             <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-            <Panel defaultSize={41}>
+            <Panel defaultSize={50}>
               <motion.div {...motionProps(1.25)} className="panel-motion">
                 <ScheduleWidget />
               </motion.div>
@@ -183,21 +170,15 @@ export function ResizableBentoGrid({
           <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleVertical} />
           <Panel defaultSize={40} minSize={25}>
             <PanelGroup direction="horizontal" className="panel-group">
-              <Panel defaultSize={33} style={{ overflow: 'visible' }}>
+              <Panel defaultSize={50} style={{ overflow: 'visible' }}>
                 <motion.div {...motionProps(0.75)} className="panel-motion">
                   <WeatherWidgetNew />
                 </motion.div>
               </Panel>
               <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-              <Panel defaultSize={33}>
+              <Panel defaultSize={50}>
                 <motion.div {...motionProps(0.85)} className="panel-motion">
                   <CountdownWidget />
-                </motion.div>
-              </Panel>
-              <PanelResizeHandle hitAreaMargins={RESIZE_HIT_MARGINS} className={styles.resizeHandleHorizontal} />
-              <Panel defaultSize={34}>
-                <motion.div {...motionProps(1)} className="panel-motion">
-                  <RecorderWidget />
                 </motion.div>
               </Panel>
             </PanelGroup>

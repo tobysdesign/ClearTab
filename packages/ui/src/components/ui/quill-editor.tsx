@@ -1,16 +1,111 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Quill from "quill";
 import "quill/dist/quill.bubble.css";
 import { cn } from "@/lib/utils";
 import { MobileFormatBar } from "./mobile-format-bar";
 
-// Register custom inline font sizes (in px) once, so the format bar's size menu
-// (Larger = 16px / Normal = default / Smaller = 11px) applies real sizes.
-const SizeStyle = Quill.import("attributors/style/size") as { whitelist: string[] };
-SizeStyle.whitelist = ["11px", "16px"];
-Quill.register(SizeStyle as never, true);
+// Register the font-size format as a BLOCK-level CLASS attributor. Two departures
+// from Quill's default inline `style` size:
+//   1) BLOCK scope — changing the size re-tags the WHOLE paragraph/line
+//      (`<p class="ql-size-16px">`), never a `<span>` around part of it. Size is a
+//      per-block choice (Larger / Normal / Smaller); bold / italic / underline /
+//      strikethrough stay inline.
+//   2) CLASS not style — no inline `style="font-size:…"`; the sizes and their
+//      line-heights live in quill-custom.css.
+// This overrides Quill's default `formats/size`. (Size now rides the block's
+// newline in the delta rather than the text run — old inline-sized notes aren't
+// preserved, which the owner confirmed is fine.)
+const Parchment = Quill.import("parchment") as unknown as {
+  Scope: { BLOCK: number };
+  ClassAttributor: new (
+    attrName: string,
+    keyName: string,
+    options: { scope: number; whitelist: string[] },
+  ) => unknown;
+};
+const SizeBlock = new Parchment.ClassAttributor("size", "ql-size", {
+  scope: Parchment.Scope.BLOCK,
+  whitelist: ["11px", "16px"],
+});
+Quill.register(SizeBlock as never, true);
+
+// A block-level placeholder that reserves its own line in the note while a voice recording is in
+// progress. The React recording UI is portaled into its node; it's stripped from saved content
+// (see stripVoicePill) so it never persists, and is replaced by the transcript when done.
+const VOICE_PILL = "voicepill";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const BlockEmbed = Quill.import("blots/block/embed") as any;
+class VoicePillBlot extends BlockEmbed {
+  static blotName = VOICE_PILL;
+  static tagName = "div";
+  static className = "ql-voice-pill";
+  static create() {
+    const node = super.create();
+    node.setAttribute("contenteditable", "false");
+    return node;
+  }
+  static value() {
+    return true;
+  }
+}
+Quill.register(VoicePillBlot as never, true);
+
+// Soft line break (Shift+Enter) — a <br> inside the current block, not a new block. Quill 2's
+// `blots/embed` appends a cursor-guard node that a void <br> can't hold (it throws), so this
+// extends Parchment's atomic EmbedBlot instead. Serialized as { insert: { softbreak: true } }.
+const SOFT_BREAK = "softbreak";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const EmbedBlot = (Quill.import("parchment") as any).EmbedBlot;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+class SoftBreakBlot extends (EmbedBlot as any) {
+  static blotName = SOFT_BREAK;
+  static tagName = "br";
+  static value() {
+    return true;
+  }
+}
+Quill.register(SoftBreakBlot as never, true);
+
+/** Drop any voice-pill embed from a Delta, so the transient recording UI never gets saved. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function stripVoicePill(content: any) {
+  if (!content?.ops) return content;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ops = content.ops.filter(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (op: any) => !(op.insert && typeof op.insert === "object" && VOICE_PILL in op.insert),
+  );
+  return { ...content, ops };
+}
+
+/** The live index of the voice-pill embed in a Quill doc, or -1 if absent. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function findVoicePillIndex(quill: any): number {
+  const ops = quill.getContents().ops as Array<{ insert?: unknown }>;
+  let index = 0;
+  for (const op of ops) {
+    if (op.insert && typeof op.insert === "object" && VOICE_PILL in (op.insert as object)) {
+      return index;
+    }
+    index += typeof op.insert === "string" ? op.insert.length : 1;
+  }
+  return -1;
+}
+
+/** An action offered in the editor's "/" menu. */
+export interface SlashCommand {
+  id: string;
+  label: string;
+  /** Short hint shown under the label. */
+  hint?: string;
+  /** Leading glyph (e.g. the same mic icon the header uses). */
+  icon?: React.ReactNode;
+  /** Invoked with the caret index where the "/" was typed, so actions can target that spot. */
+  onSelect: (index?: number) => void;
+}
 
 interface QuillEditorProps {
   value?: any;
@@ -23,6 +118,17 @@ interface QuillEditorProps {
   onBlur?: () => void;
   readOnly?: boolean;
   tabIndex?: number;
+  /** Commands offered when the user types "/" at the start of a line. */
+  slashCommands?: SlashCommand[];
+  /** Reports the caret index as it moves, so callers can remember where to insert later. */
+  onCaretChange?: (index: number) => void;
+  /** When set, a block placeholder is shown on its own line at this index, hosting `voicePill`. */
+  voicePillIndex?: number | null;
+  /** The recording UI portaled into the in-flow placeholder (e.g. the inline RecordingPill). */
+  voicePill?: React.ReactNode;
+  /** Called on ArrowUp from the top editable line (above it only the voice-note UI, or nothing).
+   *  Return true to say it was handled (e.g. focus moved to the title) and stop the caret move. */
+  onArrowUpAtTop?: () => boolean;
 }
 
 export function QuillEditor({
@@ -36,9 +142,25 @@ export function QuillEditor({
   onBlur,
   readOnly = false,
   tabIndex,
+  slashCommands,
+  onCaretChange,
+  voicePillIndex,
+  voicePill,
+  onArrowUpAtTop,
 }: QuillEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const quillRef = useRef<Quill | null>(null);
+  const onArrowUpAtTopRef = useRef(onArrowUpAtTop);
+  useEffect(() => {
+    onArrowUpAtTopRef.current = onArrowUpAtTop;
+  }, [onArrowUpAtTop]);
+  // The placeholder blot's DOM node, once inserted — the recording UI portals into it.
+  const [pillNode, setPillNode] = useState<HTMLElement | null>(null);
+  // Read in the value-sync effect to avoid a setContents that would wipe the live blot.
+  const pillActiveRef = useRef(false);
+  useEffect(() => {
+    pillActiveRef.current = voicePillIndex != null;
+  }, [voicePillIndex]);
   // The bubble toolbar is moved into a wrapper on document.body (see init), so
   // React won't remove it with the editor — track it and clean it up ourselves.
   const tooltipRootRef = useRef<HTMLElement | null>(null);
@@ -46,8 +168,59 @@ export function QuillEditor({
   // Exposed so the mobile formatting bar can drive this same instance.
   const [quillInstance, setQuillInstance] = useState<Quill | null>(null);
 
+  // "/" command menu. `slash` is set to the trigger's position (the "/" index), the typed
+  // query after it, and the pixel anchor; null when closed. Mirrored to a ref so the Quill
+  // keydown handler (bound once) always sees the latest.
+  const slashCommandsRef = useRef(slashCommands);
+  useEffect(() => {
+    slashCommandsRef.current = slashCommands;
+  }, [slashCommands]);
+  const [slash, setSlash] = useState<{ index: number; query: string; left: number; top: number } | null>(null);
+  const slashRef = useRef(slash);
+  useEffect(() => {
+    slashRef.current = slash;
+  }, [slash]);
+  const [slashActive, setSlashActive] = useState(0);
+  const slashActiveRef = useRef(0);
+  useEffect(() => {
+    slashActiveRef.current = slashActive;
+  }, [slashActive]);
+  // Resolve the commands matching the current query, recomputed as the user types.
+  const slashMatches = (slash ? slashCommands ?? [] : []).filter((c) =>
+    c.label.toLowerCase().includes(slash?.query.toLowerCase() ?? ""),
+  );
+
+  // Open the menu when the current line is "/" + a no-space query, anchored at the caret.
+  const detectSlash = useCallback((q: Quill) => {
+    const cmds = slashCommandsRef.current;
+    if (!cmds || cmds.length === 0) return setSlash(null);
+    const sel = q.getSelection();
+    if (!sel || sel.length > 0) return setSlash(null);
+    const before = q.getText(0, sel.index);
+    const lineStart = before.lastIndexOf("\n") + 1; // doc index of the current line's first char
+    const lineToCursor = before.slice(lineStart);
+    const m = /^\/(\S*)$/.exec(lineToCursor);
+    if (!m) return setSlash(null);
+    const bounds = q.getBounds(sel.index) as { left: number; bottom: number };
+    setSlash({ index: lineStart, query: m[1], left: bounds.left, top: bounds.bottom });
+    setSlashActive(0);
+  }, []);
+
+  // Run a command: strip the "/query" the user typed, then invoke it.
+  const selectSlash = useCallback((cmd?: SlashCommand) => {
+    const s = slashRef.current;
+    if (!s || !cmd || !quillRef.current) return;
+    quillRef.current.deleteText(s.index, 1 + s.query.length, "user");
+    setSlash(null);
+    cmd.onSelect(s.index);
+  }, []);
+
   // Store callbacks in refs to avoid reinitializing Quill on every callback change
   const onChangeRef = useRef(onChange);
+  const onCaretChangeRef = useRef(onCaretChange);
+  useEffect(() => {
+    onCaretChangeRef.current = onCaretChange;
+  }, [onCaretChange]);
   const onBlurRef = useRef(onBlur);
   const onOpenAiChatRef = useRef(onOpenAiChat);
   const onCreateTaskRef = useRef(onCreateTask);
@@ -112,6 +285,38 @@ export function QuillEditor({
 
     quillRef.current = quill;
     setQuillInstance(quill);
+
+    // Paste keeps only basic structure and emphasis, so pasted text adopts the
+    // note/task's own look. KEPT: bold, italic, and bullet / numbered lists (with
+    // their nesting via `indent`). STRIPPED: highlights (background), text colour,
+    // font family, font size, underline, strike, headings, quotes, code and links —
+    // everything that would import another document's styling. Runs last in the
+    // clipboard pipeline, so it filters whatever the built-in matchers built.
+    const KEEP = ["bold", "italic", "list", "indent"];
+    const Delta = Quill.import("delta") as new () => {
+      insert: (text: unknown, attributes?: Record<string, unknown>) => unknown;
+      ops: Array<{ insert?: unknown; attributes?: Record<string, unknown> }>;
+    };
+    quill.clipboard.addMatcher(
+      Node.ELEMENT_NODE,
+      (_node: Node, delta: { ops: Array<{ insert?: unknown; attributes?: Record<string, unknown> }> }) => {
+        const cleaned = new Delta();
+        delta.ops.forEach((op) => {
+          if (op.insert === undefined) return;
+          let kept: Record<string, unknown> | undefined;
+          if (op.attributes) {
+            for (const k of KEEP) {
+              if (op.attributes[k] != null) {
+                if (!kept) kept = {};
+                kept[k] = op.attributes[k];
+              }
+            }
+          }
+          cleaned.insert(op.insert, kept);
+        });
+        return cleaned as never;
+      },
+    );
 
     // Add custom button labels to toolbar after initialization
     const toolbar = editorRef.current.querySelector(".ql-toolbar");
@@ -199,6 +404,14 @@ export function QuillEditor({
         }
         return shift;
       };
+
+      // The shared MobileFormatBar is now the only formatting toolbar — a bottom
+      // bar on mobile and a bar that floats over the selection on desktop — so
+      // keep Quill's own bubble permanently hidden on every screen size.
+      root.style.display = "none";
+      tooltip.show = function () {
+        root.style.display = "none";
+      };
     }
 
     if (tabIndex !== undefined) {
@@ -230,32 +443,185 @@ export function QuillEditor({
     // which used to count as an edit: opening a note re-saved it and bumped its modified date.
     quill.on("text-change", (_delta, _oldDelta, source) => {
       if (source !== "user") return;
-      const content = quill.getContents();
+      const content = stripVoicePill(quill.getContents());
       if (onChangeRef.current) {
         onChangeRef.current(content);
       }
+      // Defer: in text-change, getSelection() still reports the pre-insert caret.
+      setTimeout(() => {
+        detectSlash(quill);
+        const sel = quill.getSelection();
+        if (sel) onCaretChangeRef.current?.(sel.index);
+      }, 0);
     });
 
     // Handle selection changes for AI features AND focus/blur
     quill.on("selection-change", (range) => {
       if (range) {
+        onCaretChangeRef.current?.(range.index);
         if (range.length > 0) {
           const text = quill.getText(range.index, range.length).trim();
           setSelectedText(text);
+          setSlash(null);
         } else {
           setSelectedText("");
+          detectSlash(quill);
         }
       } else {
         // Range is null, meaning blur
+        setSlash(null);
         if (onBlurRef.current) {
           onBlurRef.current();
         }
       }
     });
 
-    // Handle blur event is not standard in Quill, removed invalid listener
+    // "/" menu keyboard: intercept nav / confirm / cancel in the capture phase so it runs
+    // before Quill's own Enter / arrow bindings while the menu is open.
+    const editorEl = editorRef.current.querySelector(".ql-editor") as HTMLElement | null;
+    const onSlashKeyDown = (e: KeyboardEvent) => {
+      if (!slashRef.current) return;
+      const q = slashRef.current.query.toLowerCase();
+      const cmds = (slashCommandsRef.current ?? []).filter((c) => c.label.toLowerCase().includes(q));
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlash(null);
+        return;
+      }
+      if (cmds.length === 0) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashActive((i) => (i + 1) % cmds.length);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashActive((i) => (i - 1 + cmds.length) % cmds.length);
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSlash(cmds[slashActiveRef.current] ?? cmds[0]);
+      }
+    };
+    editorEl?.addEventListener("keydown", onSlashKeyDown, true);
+
+    // Return-from-title (Notion-style): the title dispatches this on the editor to drop a new
+    // empty block at the very top and move the caret into it. If the first block is already an
+    // empty line, just focus it instead of stacking a blank one.
+    const onInsertTopBlock = () => {
+      const q = quillRef.current;
+      if (!q) return;
+      const firstOp = q.getContents().ops?.[0];
+      const firstBlockEmpty =
+        !!firstOp && typeof firstOp.insert === "string" && firstOp.insert[0] === "\n";
+      if (!firstBlockEmpty) q.insertText(0, "\n", "user"); // new empty block above existing content
+      q.setSelection(0, 0, "user");
+      q.focus();
+    };
+    editorEl?.addEventListener("notes:insert-top-block", onInsertTopBlock);
+
+    // ArrowDown from the title moves the caret into the body — the first editable line, skipping
+    // any leading voice-note UI block. Pure navigation (no block inserted).
+    const onFocusBodyStart = () => {
+      const q = quillRef.current;
+      if (!q) return;
+      let index = 0;
+      for (const op of q.getContents().ops || []) {
+        if (op.insert && typeof op.insert === "object" && VOICE_PILL in (op.insert as object)) {
+          index += 1; // skip a leading voice-pill block
+        } else {
+          break; // first editable (text) line
+        }
+      }
+      q.setSelection(index, 0, "user");
+      q.focus();
+    };
+    editorEl?.addEventListener("notes:focus-body-start", onFocusBodyStart);
+
+    // ArrowUp from the top editable line leaves the editor for the title (Notion-style). The
+    // voice-note UI is a non-editable block, so a line sitting right under it still counts as
+    // "the top" — Up skips the UI and jumps to the title.
+    const onNavKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowUp" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      const q = quillRef.current;
+      if (!q) return;
+      const sel = q.getSelection();
+      if (!sel || sel.length > 0) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const [line] = q.getLine(sel.index) as any;
+      if (!line) return;
+      // Walk up past any voice-pill blocks; if there's a real editable block above, let Quill
+      // handle the move normally.
+      let prev = line.prev;
+      while (prev && prev.statics?.blotName === VOICE_PILL) prev = prev.prev;
+      if (prev) return;
+      if (onArrowUpAtTopRef.current?.()) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    editorEl?.addEventListener("keydown", onNavKeyDown, true);
+
+    // Shift+Enter inserts a soft line break (<br>) inside the current block instead of making a
+    // new block. Handled in capture so it beats Quill's default Enter binding. Guarded: if the
+    // soft-break blot ever misbehaves, we DON'T preventDefault, so it falls back to a new block.
+    const onShiftEnter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      const q = quillRef.current;
+      if (!q) return;
+      const sel = q.getSelection();
+      if (!sel) return;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const [currentLeaf] = q.getLeaf(sel.index) as any;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const [nextLeaf] = q.getLeaf(sel.index + 1) as any;
+        q.insertEmbed(sel.index, SOFT_BREAK, true, "user");
+        // At the end of a block a lone <br> is collapsed by the browser, so the caret wouldn't
+        // visibly move — insert a second break in that case.
+        if (!nextLeaf || (currentLeaf && nextLeaf && currentLeaf.parent !== nextLeaf.parent)) {
+          q.insertEmbed(sel.index, SOFT_BREAK, true, "user");
+        }
+        q.setSelection(sel.index + 1, 0, "silent");
+        e.preventDefault();
+        e.stopPropagation();
+      } catch (err) {
+        console.error("Soft line break failed; falling back to a new block:", err);
+      }
+    };
+    editorEl?.addEventListener("keydown", onShiftEnter, true);
+
+    // Clicking the voice-note UI (a non-editable block embed) otherwise lands a dead caret on the
+    // embed, so typing is swallowed. Redirect such clicks to the editable line right after it, so
+    // you can click the voice UI and start typing in the block below it.
+    const onPillMouseDown = (e: MouseEvent) => {
+      const q = quillRef.current;
+      if (!q) return;
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest("button") || t.closest('[role="menu"]') || t.closest('[role="menuitem"]')) {
+        return; // let the pill's own controls handle their clicks
+      }
+      if (!t.closest(".ql-voice-pill")) return; // normal clicks fall through to Quill
+      const pillIndex = findVoicePillIndex(q);
+      if (pillIndex < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const target = pillIndex + 1;
+      if (target >= q.getLength()) q.insertText(target, "\n", "user"); // ensure a line exists below
+      q.setSelection(target, 0, "user");
+      q.focus();
+    };
+    editorEl?.addEventListener("mousedown", onPillMouseDown, true);
 
     return () => {
+      editorEl?.removeEventListener("keydown", onSlashKeyDown, true);
+      editorEl?.removeEventListener("keydown", onNavKeyDown, true);
+      editorEl?.removeEventListener("keydown", onShiftEnter, true);
+      editorEl?.removeEventListener("mousedown", onPillMouseDown, true);
+      editorEl?.removeEventListener("notes:insert-top-block", onInsertTopBlock);
+      editorEl?.removeEventListener("notes:focus-body-start", onFocusBodyStart);
       // The bubble toolbar lives in a wrapper on <body>, so it survives the editor
       // being unmounted — remove the wrapper explicitly to avoid orphaned pills.
       if (tooltipRootRef.current) {
@@ -302,16 +668,74 @@ export function QuillEditor({
         const isDifferent = currentOps.length !== newOps.length ||
           JSON.stringify(currentOps) !== JSON.stringify(newOps);
 
-        if (isDifferent && !quillRef.current.hasFocus()) {
+        // Never resync while a recording placeholder is live — getContents() always differs
+        // from the saved (blot-free) value, so this would delete the pill mid-recording.
+        if (isDifferent && !quillRef.current.hasFocus() && !pillActiveRef.current) {
           quillRef.current.setContents(contentToSet);
         }
       }
     }
   }, [value]);
 
+  // Insert / move / remove the voice-pill placeholder as recording starts and stops.
+  useEffect(() => {
+    const quill = quillRef.current;
+    if (!quill) return;
+    const existing = findVoicePillIndex(quill);
+    if (existing >= 0) quill.deleteText(existing, 1, "api");
+    if (voicePillIndex == null) {
+      setPillNode(null);
+      return;
+    }
+    const at = Math.max(0, Math.min(voicePillIndex, Math.max(0, quill.getLength() - 1)));
+    quill.insertEmbed(at, VOICE_PILL, true, "api");
+    const node = editorRef.current?.querySelector(".ql-voice-pill") as HTMLElement | null;
+    setPillNode(node ?? null);
+  }, [voicePillIndex]);
+
   return (
     <div className={cn("relative", className)}>
+      {/* Global Quill overrides (font, selection, list markers, block spacing).
+          Loaded here so every editor — notes AND tasks — gets them. Browsers
+          de-dupe the stylesheet by URL, so rendering it per editor is fine. */}
+      <link rel="stylesheet" href="/styles/quill-custom.css" />
       <div ref={editorRef} className="w-full" />
+      {pillNode && voicePill ? createPortal(voicePill, pillNode) : null}
+      {slash && slashMatches.length > 0 && (
+        <div
+          className="ql-slash-menu"
+          style={{ left: slash.left, top: slash.top + 4 }}
+          role="listbox"
+          aria-label="Insert"
+        >
+          {slashMatches.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              role="option"
+              aria-selected={i === slashActive}
+              className={`ql-slash-item${i === slashActive ? " ql-slash-item-active" : ""}`}
+              // mousedown (not click) + preventDefault so the editor keeps focus and doesn't blur
+              // the menu away before the command runs.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                selectSlash(c);
+              }}
+              onMouseEnter={() => setSlashActive(i)}
+            >
+              {c.icon && (
+                <span className="ql-slash-icon" aria-hidden>
+                  {c.icon}
+                </span>
+              )}
+              <span className="ql-slash-text">
+                <span className="ql-slash-label">{c.label}</span>
+                {c.hint && <span className="ql-slash-hint">{c.hint}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <MobileFormatBar
         quill={quillInstance}
         selectedText={selectedText}

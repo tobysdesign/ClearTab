@@ -7,13 +7,15 @@
     justify-content: center;
     gap: 6px;
     white-space: nowrap;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--text-tertiary);
+    /* Figma ActionBtn stroke — the current dashboard button look (matches AddButton). */
+    background: transparent;
+    border: 1px solid #484848;
+    color: #919191;
     font-size: 13px;
     font-weight: 500;
     padding: 6px 16px;
-    border-radius: 10px;
+    /* Fully rounded — pill for text buttons, circle for the 34x34 icon buttons. */
+    border-radius: 999px;
     outline: none;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -23,10 +25,17 @@
     min-height: 34px;
 }
 
+/* Hover brightens — border and text lift, with a faint fill. */
 .baseButton:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.24);
-    color: var(--text-primary);
+    background: #1a1a1a;
+    border-color: #6e6e6e;
+    color: #e5e5e5;
+}
+
+.baseButton:active {
+    border-color: #8a8a8a;
+    background: #1a1a1a;
+    color: #f0f0f0;
 }
 
 .baseButton:focus-visible {
@@ -48,28 +57,29 @@
     transition: color 0.2s ease;
 }
 
+/* Flat semantics: transparent fill, coloured ring + text; hover brightens. */
 .baseButton.destructive {
-    background: linear-gradient(180deg, #4f1c1c 0%, #401313 100%);
-    border-color: rgba(255, 120, 120, 0.15);
-    color: #f3d9d9;
+    background: transparent;
+    border: 1px solid rgba(255, 90, 90, 0.4);
+    color: #ff7a7a;
 }
 
 .baseButton.destructive:hover {
-    background: linear-gradient(180deg, #702929 0%, #5c1c1c 100%);
-    border-color: rgba(255, 120, 120, 0.3);
-    color: #ffffff;
+    background: rgba(255, 80, 80, 0.12);
+    border-color: rgba(255, 120, 120, 0.75);
+    color: #ff9a9a;
 }
 
 .baseButton.success {
-    background: linear-gradient(rgb(12 52 28) 0%, rgb(9 38 22) 100%);
-    border-color: rgba(120, 255, 170, 0.14);
-    color: #e8f5ec;
+    background: transparent;
+    border: 1px solid rgba(120, 220, 150, 0.4);
+    color: #8fe3ab;
 }
 
 .baseButton.success:hover {
-    background: linear-gradient(rgb(20 82 46) 0%, rgb(16 60 36) 100%);
-    border-color: rgba(120, 255, 170, 0.3);
-    color: #ffffff;
+    background: rgba(120, 220, 150, 0.12);
+    border-color: rgba(120, 230, 160, 0.75);
+    color: #aef0c3;
 }
 
 /* --- Hierarchy tiers (token-driven): primary > secondary > tertiary.
@@ -90,18 +100,24 @@
     color: #111111;
 }
 
-/* Secondary: the standard button — raised neutral fill. Rests on the dimmer
-   surface so hover lifts to the brighter one. */
+/* Secondary: the standard button — the dashboard ActionBtn stroke (transparent fill,
+   #484848 ring), matching AddButton and the other current dashboard buttons. */
 .baseButton.secondary {
-    background: var(--surface-secondary);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-tertiary);
+    background: transparent;
+    border: 1px solid #484848;
+    color: #919191;
 }
 
 .baseButton.secondary:hover {
-    background: var(--surface-primary);
-    border-color: rgba(255, 255, 255, 0.22);
-    color: var(--text-primary);
+    background: #1a1a1a;
+    border-color: #6e6e6e;
+    color: #e5e5e5;
+}
+
+.baseButton.secondary:active {
+    border-color: #8a8a8a;
+    background: #1a1a1a;
+    color: #f0f0f0;
 }
 
 /* Tertiary: low-emphasis — no fill/border until hover. Text matches the other
@@ -109,13 +125,14 @@
 .baseButton.tertiary {
     background: var(--surface-tertiary);
     border: 1px solid transparent;
-    color: var(--text-tertiary);
+    /* Aligned with secondary/base so the neutral tiers read as one family. */
+    color: #919191;
 }
 
 .baseButton.tertiary:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.08);
     border-color: transparent;
-    color: var(--text-primary);
+    color: #e5e5e5;
 }
 
 /* Link: inline text link (special, not a weight tier). */

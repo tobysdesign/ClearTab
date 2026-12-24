@@ -50,9 +50,12 @@ const FORMAT_DURATIONS = [500, 500, 450, 700, 1100]
 
 export function FormatNote({ active = false }: { active?: boolean }) {
   const phase = usePhases(active, FORMAT_DURATIONS)
-  const selected = phase >= 1 && phase <= 3
-  const toolbar = phase >= 2 && phase <= 3
-  const listed = phase >= 3
+  // When the camera isn't on this card it RESTS showing a partial selection with
+  // the floating toolbar (so the "highlight → format" capability always reads);
+  // while active it plays the full plain → select → toolbar → list beat.
+  const selected = !active || (phase >= 1 && phase <= 3)
+  const toolbar = !active || (phase >= 2 && phase <= 3)
+  const listed = active && phase >= 3
 
   return (
     <>
@@ -65,7 +68,7 @@ export function FormatNote({ active = false }: { active?: boolean }) {
       </div>
       <div className={notesStyles.notesEditorScroll}>
         <div className={cn(notesStyles.notesEditorContainer, styles.beatBody)}>
-          <div className={cn(styles.lines, selected && styles.linesSelected)}>
+          <div className={styles.lines}>
             {/* Bubble toolbar floats above the selection */}
             <div className={cn(styles.bubbleToolbar, toolbar && styles.bubbleToolbarShown)} aria-hidden>
               <span className={styles.bubbleBtn}>B</span>
@@ -78,10 +81,12 @@ export function FormatNote({ active = false }: { active?: boolean }) {
               </span>
             </div>
 
-            {FORMAT_LINES.map((line) => (
+            {/* Only the first couple of lines are highlighted — a partial text
+                selection, not the whole note. */}
+            {FORMAT_LINES.map((line, i) => (
               <div key={line} className={cn(styles.line, listed && styles.lineBulleted)}>
                 <span className={cn(styles.bullet, listed && styles.bulletShown)} />
-                <span className={styles.lineText}>{line}</span>
+                <span className={cn(styles.lineText, selected && i < 2 && styles.lineTextSelected)}>{line}</span>
               </div>
             ))}
           </div>

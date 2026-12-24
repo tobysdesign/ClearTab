@@ -13,6 +13,7 @@ const AiChat = dynamic(
 import QueryProvider from "@/app/query-provider";
 import { LayoutProvider } from "@/hooks/use-layout";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { VoiceRecordingProvider } from "@/components/providers/voice-recording-provider";
 import { usePathname } from "next/navigation";
 
 function ChatOverlayWrapper({ children }: { children: React.ReactNode }) {
@@ -36,9 +37,11 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         <LayoutProvider>
           <TooltipProvider>
             <ChatProvider>
-              <ChatOverlayWrapper>
-                {children}
-              </ChatOverlayWrapper>
+              <VoiceRecordingProvider>
+                <ChatOverlayWrapper>
+                  {children}
+                </ChatOverlayWrapper>
+              </VoiceRecordingProvider>
             </ChatProvider>
           </TooltipProvider>
         </LayoutProvider>

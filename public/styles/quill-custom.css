@@ -3,6 +3,131 @@
     font-style: normal !important;
     font-weight: 400 !important;
     opacity: 0.8 !important;
+    /* Every content block gets 4px top padding (see the block rules below), which
+       drops the first line of typed text — and the caret — 4px below the editor's
+       top. The placeholder is absolutely positioned and skips that padding, so it
+       sat 4px high. Match it here so the placeholder shares the caret's baseline. */
+    padding-top: 4px !important;
+}
+
+/* Brand-coloured text selection inside the editor. */
+.ql-editor ::selection {
+    background-color: #c67b93;
+    color: #fff;
+}
+
+/* Match the editor body font to the rest of the app and the note title, which use
+   Inter Display. Quill's own quill.bubble.css otherwise forces .ql-container onto
+   Helvetica/Arial, so the title and body read as different fonts. !important +
+   loaded-before-bubble.css, same reasoning as the rules below. */
+.ql-container,
+.ql-editor {
+    font-family: var(--font-inter-display), Arial, sans-serif !important;
+}
+
+/* Nested bullets (indent level 1): tighter indent than Quill's default 4.5em, and
+   an open-circle marker so a sub-bullet reads differently from the top level. */
+.ql-editor li.ql-indent-1:not(.ql-direction-rtl) {
+    padding-left: 3em !important;
+}
+.ql-editor li.ql-indent-1[data-list="bullet"] > .ql-ui::before {
+    content: "\25E6" !important; /* ◦ white bullet */
+}
+
+/* Note/task content blocks: 4px top + 4px bottom padding, normal line-height 20px.
+   !important to beat Quill's own `padding: 0` / `line-height: 1.42`. */
+.ql-editor p,
+.ql-editor li,
+.ql-editor blockquote,
+.ql-editor pre {
+    line-height: 20px !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+/* Headings use the large line-height. */
+.ql-editor h1,
+.ql-editor h2,
+.ql-editor h3,
+.ql-editor h4,
+.ql-editor h5,
+.ql-editor h6 {
+    line-height: 22px !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+/* Font size is a BLOCK-level class (ql-size-16px / ql-size-11px) set by the block
+   size attributor (see quill-editor.tsx) on the whole paragraph/line — so the size
+   AND its matching line-height apply to the entire block. (Being on the block, each
+   wins over the base p/li line-height above on specificity.) */
+.ql-editor .ql-size-16px {
+    font-size: 16px !important;
+    line-height: 22px !important;
+}
+.ql-editor .ql-size-11px {
+    font-size: 11px !important;
+    line-height: 16px !important;
+}
+
+/* "/" command menu, anchored at the caret inside the editor. */
+.ql-slash-menu {
+    position: absolute;
+    z-index: var(--z-overlay-menu);
+    min-width: 200px;
+    max-width: 280px;
+    padding: 4px;
+    border-radius: 10px;
+    background: #202022;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.ql-slash-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.92);
+    text-align: left;
+    cursor: pointer;
+}
+.ql-slash-item-active {
+    background: rgba(255, 255, 255, 0.1);
+}
+.ql-slash-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.85);
+}
+.ql-slash-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.ql-slash-label {
+    font-size: 14px;
+    line-height: 18px;
+}
+.ql-slash-hint {
+    font-size: 11px;
+    line-height: 14px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* The caret already marks editor focus, so suppress the loud box focus-ring. */
+.ql-editor:focus,
+.ql-editor:focus-visible {
+    outline: none;
 }
 
 /* Fix bubble menu backdrop blur */
@@ -255,4 +380,10 @@
     .ql-bubble .ql-tooltip {
         display: none !important;
     }
+}
+
+/* Voice-recording placeholder: a block on its own line that hosts the recording UI
+   (portaled in by QuillEditor) where the transcript will land. Not editable; never saved. */
+.ql-voice-pill {
+    margin: 10px 0;
 }

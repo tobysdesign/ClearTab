@@ -1,0 +1,236 @@
+/* The one recording pill, used inline (editor first block) and as the away toast. */
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 12px;
+  background: #1f1f1f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Away home: a floating pill pinned bottom-right, above everything. */
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: auto;
+  min-width: 280px;
+  max-width: min(380px, calc(100vw - 40px));
+  z-index: var(--z-toast);
+  cursor: pointer;
+  /* Two rows: the note title wraps onto its own line above the timer/waveform/controls row. */
+  flex-wrap: wrap;
+  background: rgb(50, 50, 50);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  animation: pillIn 0.22s ease;
+}
+
+@keyframes pillIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4b4b;
+}
+
+.dotPulse {
+  animation: dotPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.timer {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.02em;
+}
+
+/* Away toast: the note title sits on its own line ABOVE the timer/waveform/controls row
+   (full-basis so it wraps; order:-1 so it comes first). Truncates if long. */
+.title {
+  flex: 1 1 100%;
+  order: -1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Live frequency bars fill the middle, between the timer and the controls. */
+.bars {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 20px;
+  min-width: 40px;
+  overflow: hidden;
+}
+
+.bar {
+  /* Thin fixed width — the bar COUNT fills the container, so a wide strip reads as a waveform
+     instead of a few stretched dashes. */
+  flex: 0 0 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  transition: height 0.08s linear;
+}
+
+.controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dots {
+  font-size: 18px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Mic button beside the editor's "⋮" actions — matches ActionButton (a 36px bordered disc). */
+.micButton {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #484848;
+  background: transparent;
+  color: #919191;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.micButton:hover:not(:disabled) {
+  background: #1a1a1a;
+  border-color: #3a3a3a;
+  color: #cfcfcf;
+}
+
+/* While a session is running the mic is simply faded + disabled — no ring, dot, or pulse. */
+.micButton:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Resume (unpause) indicator inside the Pause/Resume button. */
+.resumeDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4b4b;
+}
+
+/* Transcribing: a small spinner replaces the bars + controls. */
+.spinner {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Recovery prompt for an interrupted recording — bottom-right, like the toast. */
+.recoveryToast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgb(50, 50, 50);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  animation: pillIn 0.22s ease;
+}
+
+.recoveryText {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.recoveryActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.recoveryGhost,
+.recoveryPrimary {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.recoveryGhost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.recoveryGhost:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.recoveryPrimary {
+  background: #fff;
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+.recoveryPrimary:hover {
+  background: #f0f0f0;
+}
+
+.recoveryPrimary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

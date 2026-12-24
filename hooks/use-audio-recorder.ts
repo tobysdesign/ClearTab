@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { isExtension, saveAudioToExtensionStorage, getEnvironmentConfig } from '@/lib/chrome-extension-utils'
 import { apiFetch } from '@/lib/api-fetch'
 import { getDemoAudio } from '@/lib/demo/mode'
@@ -11,9 +11,15 @@ export type RecordingState = 'idle' | 'requesting-permission' | 'permission-deni
 interface UseAudioRecorderOptions {
   onTranscriptionComplete?: (text: string) => void
   onError?: (error: string) => void
+  /** Each captured audio chunk, as it arrives (used to stream to recovery storage). */
+  onChunk?: (chunk: Blob) => void
 }
 
-export function useAudioRecorder({ onTranscriptionComplete, onError }: UseAudioRecorderOptions = {}) {
+export function useAudioRecorder({ onTranscriptionComplete, onError, onChunk }: UseAudioRecorderOptions = {}) {
+  const onChunkRef = useRef(onChunk)
+  useEffect(() => {
+    onChunkRef.current = onChunk
+  }, [onChunk])
   const [state, setState] = useState<RecordingState>('idle')
   const [duration, setDuration] = useState(0)
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
@@ -29,7 +35,19 @@ export function useAudioRecorder({ onTranscriptionComplete, onError }: UseAudioR
   const analyserRef = useRef<AnalyserNode | null>(null)
   const animationFrameRef = useRef<number | null>(null)
 
+  // Tear down any running timer / animation frame on unmount so they don't leak across
+  // dev hot-reloads (orphaned intervals are what make the duration count up too fast).
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
+    }
+  }, [])
+
   const startTimer = useCallback(() => {
+    // Clear any existing interval first — otherwise repeated starts (or dev hot-reloads)
+    // orphan the old one, which keeps ticking and makes the timer run many times too fast.
+    if (intervalRef.current) clearInterval(intervalRef.current)
     intervalRef.current = setInterval(() => {
       setDuration(prev => prev + 1)
     }, 1000)
@@ -161,6 +179,7 @@ export function useAudioRecorder({ onTranscriptionComplete, onError }: UseAudioR
       console.log('Data available:', event.data.size)
       if (event.data.size > 0) {
         chunksRef.current.push(event.data)
+        onChunkRef.current?.(event.data)
       }
     }
 

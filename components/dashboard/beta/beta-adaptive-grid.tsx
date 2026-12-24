@@ -8,7 +8,6 @@ import {
 } from 'react-resizable-panels'
 import { ScheduleWidget } from '@/components/widgets/schedule-widget'
 import { WeatherWidgetNew } from '@/components/widgets/weather-widget-new'
-import { RecorderWidget } from '@/components/widgets/recorder-widget'
 import { CountdownWidget } from '@/components/widgets/countdown-widget-main'
 import { BetaPresetLayout, WidgetVisibilityState, WidgetId, CustomLayoutState } from '@/hooks/use-beta-widgets'
 import { PanelNode, DropZone, collapseForVisibility, presetToTree, leavesOf } from '@/lib/panel-tree'
@@ -31,7 +30,7 @@ import styles from './beta-adaptive-grid.module.css'
 // side-by-side widgets must reserve 2x the width, or a parent drag could squeeze
 // it until its own children fall below the floor.
 // Narrow screens: widgets stack in one scrollable column (see useIsStacked)
-const STACK_ORDER: WidgetId[] = ['notes', 'tasks', 'schedule', 'weather', 'countdown', 'recorder']
+const STACK_ORDER: WidgetId[] = ['notes', 'tasks', 'schedule', 'weather', 'countdown']
 
 const MIN_WIDGET_HEIGHT_PX = 48
 const MIN_WIDGET_WIDTH_FRACTION = 1 / 8 // of the viewport width (12.5%)
@@ -215,7 +214,6 @@ export function BetaAdaptiveGrid({
     tasks: true,
     schedule: true,
     weather: true,
-    recorder: true,
     countdown: true,
   },
   customLayout = { tree: null },
@@ -247,8 +245,6 @@ export function BetaAdaptiveGrid({
         return tasks
       case 'weather':
         return <WeatherWidgetNew />
-      case 'recorder':
-        return <RecorderWidget />
       case 'countdown':
         return <CountdownWidget />
       case 'schedule':
@@ -327,9 +323,14 @@ export function BetaAdaptiveGrid({
   // Every layout (presets and custom) renders through the panel tree in BOTH edit and
   // non-edit modes, so toggling edit mode only flips EditOverlay's `active` flag and
   // widgets reconcile in place (no remount).
+  //
+  // react-resizable-panels only applies `defaultSize` on mount, so switching presets would
+  // otherwise keep the previous column widths until a reload. Keying the tree by the active
+  // preset remounts it with the new sizes on a preset change, while edit-mode toggles and
+  // in-place drag-resizes (which don't change `presetLayout`) still reconcile without a remount.
   const renderActiveLayout = () => {
     if (isStacked) return renderStacked()
-    return renderPanelNode(currentTree())
+    return <React.Fragment key={presetLayout}>{renderPanelNode(currentTree())}</React.Fragment>
   }
 
   return (

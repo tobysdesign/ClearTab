@@ -25,7 +25,7 @@ const BROWSERS: { id: BrowserId; label: string; steps: ReactNode[]; note?: strin
       <>Choose <b>Open a specific page or set of pages</b> and add <Url />.</>,
       <>For one-click return, turn on <b>Appearance › Show Home button</b> and set it to <Url />.</>,
     ],
-    note: 'To make it your new tab page too, add the ClearTab extension (coming soon).',
+    note: 'To make it your new tab page too, add the ClearTab extension.',
   },
   {
     id: 'safari',

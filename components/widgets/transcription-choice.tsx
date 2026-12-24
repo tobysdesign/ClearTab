@@ -36,12 +36,15 @@ const OPTIONS: { engine: TranscriptionEngine; title: string; desc: string; pills
 ]
 
 export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }: Props) {
-  const [selected, setSelected] = React.useState<TranscriptionEngine>(savedEngine ?? "local-en")
+  // No engine is pre-selected on first run — the user must make a deliberate choice.
+  const [selected, setSelected] = React.useState<TranscriptionEngine | undefined>(savedEngine)
   const [key, setKey] = React.useState("")
+  // Cancelling discards the recording for good, so it asks for confirmation first.
+  const [confirmingCancel, setConfirmingCancel] = React.useState(false)
 
   // Gemini is confirmable only with a key: a freshly typed valid one, or one already saved.
   const geminiReady = hasKey || isValidGeminiKey(key)
-  const canConfirm = selected !== "gemini" || geminiReady
+  const canConfirm = selected != null && (selected !== "gemini" || geminiReady)
 
   const confirm = () => {
     if (!canConfirm) return
@@ -55,6 +58,8 @@ export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }:
       <div className={styles.options} role="radiogroup" aria-label="Transcription engine">
         {OPTIONS.map((o) => {
           const isSel = o.engine === selected
+          // Once a choice is made, the other cards fade back so the pick stands out.
+          const dimmed = selected != null && !isSel
           return (
             <button
               key={o.engine}
@@ -62,7 +67,13 @@ export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }:
               role="radio"
               aria-checked={isSel}
               data-testid={`choice-${o.engine}`}
-              className={isSel ? `${styles.option} ${styles.optionSelected}` : styles.option}
+              className={[
+                styles.option,
+                isSel ? styles.optionSelected : "",
+                dimmed ? styles.optionDimmed : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               onClick={() => setSelected(o.engine)}
             >
               <span className={styles.radio} aria-hidden="true" />
@@ -111,13 +122,51 @@ export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }:
 
       <div className={styles.row}>
         {onCancel ? (
-          <button type="button" className={styles.cancel} onClick={onCancel} data-testid="choice-cancel">
-            Cancel
-          </button>
+          <div className={styles.cancelAnchor}>
+            <button
+              type="button"
+              className={styles.textLink}
+              onClick={() => setConfirmingCancel(true)}
+              data-testid="choice-cancel"
+            >
+              Cancel and discard
+            </button>
+            {confirmingCancel ? (
+              <div
+                className={styles.cancelPopover}
+                role="alertdialog"
+                aria-label="Cancel transcription"
+              >
+                <h4 className={styles.cancelConfirmTitle}>Cancel transcription?</h4>
+                <p className={styles.confirmCancelText}>
+                  A transcription model is required to process your voice note. If you cancel now,
+                  the audio will be discarded.
+                </p>
+                <div className={styles.row}>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.secondary}`}
+                    onClick={() => setConfirmingCancel(false)}
+                    data-testid="choice-cancel-keep"
+                  >
+                    Back to models
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.cancel}`}
+                    onClick={onCancel}
+                    data-testid="choice-cancel-confirm"
+                  >
+                    Cancel and discard
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         ) : null}
         <button
           type="button"
-          className={styles.primary}
+          className={`${styles.btn} ${styles.primary}`}
           disabled={!canConfirm}
           onClick={confirm}
           data-testid="choice-confirm"
@@ -125,6 +174,15 @@ export function TranscriptionChoice({ hasKey, savedEngine, onChoose, onCancel }:
           Confirm
         </button>
       </div>
+
+      {/* Light click-away scrim (matches the main modal's wash) behind the popover. */}
+      {confirmingCancel && onCancel ? (
+        <div
+          className={styles.cancelScrim}
+          onClick={() => setConfirmingCancel(false)}
+          aria-hidden="true"
+        />
+      ) : null}
     </div>
   )
 }

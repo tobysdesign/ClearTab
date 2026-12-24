@@ -17,35 +17,31 @@
 
 ## Essential Commands
 
+This project uses **pnpm** (see `packageManager` in package.json). Run scripts with `pnpm <script>`.
+
 ### Development
 ```bash
-npm run dev          # Start Next.js development server
-npm run build        # Build web application
-npm run start        # Start production server
+pnpm dev             # Start Next.js development server
+pnpm build           # Build web application
+pnpm start           # Start production server
 ```
 
 ### Chrome Extension
 ```bash
-npm run build-extension    # Build extension (sets IS_EXTENSION=true)
-npm run package-extension  # Create zip file for Chrome Web Store
-./scripts/build-extension.sh  # Complete extension build script
+pnpm build-extension    # Build extension (runs scripts/build-chrome-extension.mjs, IS_EXTENSION=true)
+pnpm package-extension  # Build + zip for the Chrome Web Store
 ```
 
 ### Database
-```bash
-npm run migrate      # Run Drizzle database migrations
-```
+Migrations are managed through **Supabase** — SQL files live in `supabase/migrations/`.
+There is no `migrate` package script, and `shared/schema.ts` holds Drizzle/Zod
+types only. Do NOT run `drizzle-kit generate`.
 
-### Testing
+### Testing & Code Quality
 ```bash
-npm run test         # Run Playwright tests
-npx playwright test  # Run specific Playwright tests
-```
-
-### Code Quality
-```bash
-npm run lint         # ESLint (ignored during builds)
-npm run typecheck    # TypeScript checking
+pnpm test:unit       # Unit tests (Vitest)
+npx tsc --noEmit     # TypeScript type-check (there is no `typecheck` script)
+pnpm lint            # ESLint (ignored during builds)
 ```
 
 ## Architecture Overview
@@ -216,8 +212,8 @@ find . -name "*.module.css" | head -5
 
 ## Testing Strategy
 
-- **Playwright**: End-to-end testing for web and extension builds
-- **Component Testing**: Key widget and dashboard functionality
+- **Vitest**: Unit tests — `pnpm test:unit`. (No Playwright/E2E suite is set up.)
+- **Type-check**: `npx tsc --noEmit`
 
 ## Deployment Targets
 
@@ -227,7 +223,7 @@ find . -name "*.module.css" | head -5
 - Image optimization enabled
 
 ### Chrome Extension
-- Static export build (`npm run build-extension`)
+- Static export build (`pnpm build-extension`)
 - Manifest v3 configuration
 - Extension-specific security policies
 - Optimized for performance: <50MB bundle, fast loading
@@ -242,9 +238,9 @@ find . -name "*.module.css" | head -5
 4. Add to style guide documentation
 
 ### Database Changes
-1. Modify `/shared/schema.ts`
-2. Generate migration: `drizzle-kit generate`
-3. Run migration: `npm run migrate`
+1. Modify `/shared/schema.ts` (Drizzle/Zod types the app uses)
+2. Write the SQL migration under `supabase/migrations/` and apply it via Supabase
+   — do NOT run `drizzle-kit generate` (schema.ts is types only, not the source of migrations)
 
 ### AI Feature Integration
 - Use Chrome Gemini Nano via `/lib/ai-service.ts`
@@ -716,11 +712,11 @@ All major patterns above include **ready-to-use templates** that can be copied d
 ### Debug Commands
 ```bash
 # Start development server
-npm run dev
+pnpm dev
 
 # Check TypeScript
-npm run typecheck
+npx tsc --noEmit
 
-# Run tests
-npm run test
+# Run unit tests
+pnpm test:unit
 ```

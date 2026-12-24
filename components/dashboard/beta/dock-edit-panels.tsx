@@ -17,7 +17,6 @@ const PRESET_ORDER: Exclude<BetaPresetLayout, 'custom'>[] = [
   'notetaker',
   'even',
   'taskmaster',
-  'minimal',
 ]
 const WIDGET_ORDER = Object.keys(WIDGET_METADATA) as WidgetId[]
 

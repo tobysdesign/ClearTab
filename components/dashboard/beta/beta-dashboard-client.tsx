@@ -110,7 +110,7 @@ export function BetaDashboardClient({ notes, tasks, layoutOverride }: BetaDashbo
   // is an independent setting, defaulting to the bottom).
   const selectPreset = useCallback((layout: BetaPresetLayout) => {
     setPresetLayout(layout)
-    // Let widgets react to the preset (e.g. the notes sidebar collapses under Minimal)
+    // Let widgets react to the preset (e.g. a widget can adapt its density to the chosen layout)
     window.dispatchEvent(new CustomEvent('cleartab-preset-change', { detail: { preset: layout } }))
   }, [setPresetLayout])
 

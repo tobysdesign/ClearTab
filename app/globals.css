@@ -43,8 +43,9 @@
   --z-modal-backdrop:   14; /* scrim behind a BLOCKING modal — covers the dock */
   --z-modal:            15; /* blocking modal surface (AI chat, dialog, loading splash) */
   --z-overlay-menu:     16; /* dropdown / popover / date picker — above sheets AND modals */
-  --z-overlay-tooltip:  17; /* app tooltip + quill bubble — above menus */
-  --z-toast:            18; /* always on top */
+  --z-toast:            17; /* on top of everything except transient tooltips */
+  --z-overlay-tooltip:  18; /* app tooltip + quill bubble — above menus AND toasts (so a
+                               toast's own button tooltips clear it) */
 
   /* Adaptive tokens: ground by default… */
   --z-adaptive-menu:    var(--z-ground-menu);

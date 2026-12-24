@@ -4,7 +4,6 @@ import { useState, createContext, useContext, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronUpIcon } from '@/components/icons'
 import { WeatherWidgetNew } from '@/components/widgets/weather-widget-new'
-import { RecorderWidget } from '@/components/widgets/recorder-widget'
 import { CountdownWidget } from '@/components/widgets/countdown-widget-main'
 import { ScheduleWidget } from '@/components/widgets/schedule-widget'
 import { NotesListMobile } from '@/components/widgets/notes-list-mobile'
@@ -109,9 +108,6 @@ export function MobileCompactLayout({ notes, tasks }: MobileCompactLayoutProps) 
         </div>
         <div className={styles.miniWidget}>
           <CountdownWidget />
-        </div>
-        <div className={styles.miniWidget}>
-          <RecorderWidget />
         </div>
       </div>
       </div>

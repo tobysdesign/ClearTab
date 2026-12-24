@@ -66,11 +66,5 @@ export const panelConstraints: Record<WidgetId, PanelConstraints> = {
     minHeight: '280px',
     defaultSize: 33,
     minSize: 12.5
-  },
-  recorder: {
-    minWidth: '140px',
-    minHeight: '240px',
-    defaultSize: 33,
-    minSize: 12.5
   }
-} 
+}

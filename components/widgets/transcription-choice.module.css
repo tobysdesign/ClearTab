@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -55,6 +56,11 @@
   border-color: rgba(255, 255, 255, 0.6);
 }
 
+/* When a card is chosen, the unchosen ones recede slightly. */
+.optionDimmed:not(:hover) {
+  opacity: 0.45;
+}
+
 /* Selection indicator in the top-right corner of the card. */
 .radio {
   position: absolute;
@@ -104,8 +110,8 @@
   align-items: center;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 300;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   white-space: nowrap;
@@ -171,17 +177,103 @@
   flex-wrap: wrap;
 }
 
-/* Primary = Confirm (proceed with the selected engine). */
-.primary {
-  background: white;
-  color: #1a1a1a;
-  border: none;
+/* Cancel confirmation popover, anchored to the "Cancel and discard" button. */
+.cancelAnchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Light click-away scrim, matching the main modal overlay's warm wash. */
+.cancelScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #ffffe561;
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+  border-radius: inherit;
+}
+
+.cancelPopover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 360px;
+  max-width: 80vw;
+  box-sizing: border-box;
+  padding: 16px;
+  text-align: left;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* Keep Back / Cancel side by side; the labels just overflow a narrow popover otherwise. */
+.cancelPopover .row {
+  flex-wrap: nowrap;
+}
+
+/* Arrow pointing down to the anchor button. */
+.cancelPopover::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 28px;
+  border: 7px solid transparent;
+  border-top-color: #1a1a1a;
+}
+
+.cancelConfirmTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+}
+
+.confirmCancelText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────
+   One shared base; each variant below sets only colour / background / border.
+   Neutral buttons read grey (#919191 on #484848); Confirm is the single filled
+   affordance; only the destructive action is red. */
+.btn {
   border-radius: 8px;
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+/* Secondary = neutral action (e.g. "Back to models"). */
+.secondary {
+  background: transparent;
+  color: #919191;
+  border: 1px solid #484848;
+}
+
+.secondary:hover {
+  color: #c4c4c4;
+  border-color: #5c5c5c;
+  background: #1c1c1c;
+}
+
+/* Primary = Confirm — the one filled button, deliberately different. */
+.primary {
+  background: white;
+  color: #1a1a1a;
+  border: 1px solid transparent;
 }
 
 .primary:hover:not(:disabled) {
@@ -193,21 +285,31 @@
   cursor: not-allowed;
 }
 
-/* Cancel is destructive here — it discards the recording / deletes the note — so
-   it reads red, clearly set apart from the neutral option cards and Confirm. */
+/* The only destructive, red button: discard the recording for good. */
 .cancel {
   background: rgba(255, 80, 80, 0.12);
   color: #ff7a7a;
   border: 1px solid rgba(255, 80, 80, 0.4);
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .cancel:hover {
   background: rgba(255, 80, 80, 0.2);
   border-color: rgba(255, 80, 80, 0.65);
+}
+
+/* Super-subtle text link — the main modal's cancel/discard trigger. */
+.textLink {
+  background: none;
+  border: none;
+  padding: 8px 16px;
+  color: #919191;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.textLink:hover {
+  color: #c4c4c4;
+  text-decoration: underline;
 }

@@ -61,6 +61,55 @@ const mockNotes: Note[] = [
     updatedAt: new Date(Date.now() - 172800000),
     userId: "demo",
   },
+  {
+    id: "4",
+    title: "Japan trip",
+    content: {
+      ops: [
+        { insert: "Trip Dates: 10 to 24 November 2027 (14 nights)\n\nI have finally locked in the dates for Japan. Travelling in mid-November means catching the peak of autumn foliage, crisp walking weather, and a slightly calmer pace than the spring cherry blossom rush. Two weeks feels like the right amount of time to balance big-city energy with quieter, slower pockets of the country.\n\nPre-Trip Preparation\nFind passport\nFlights to Tokyo\nAccommodation booked for Tokyo\nAccommodation booked for Hakone\nAccommodation booked for Kyoto\nAccommodation booked for Osaka\nJR Rail pass\nGet to airport on time\n\nThings I Want to Do\n\nTokyo (5 nights): Spend mornings wandering the backstreets of Shimokitazawa, Daikanyama, and Yanaka for coffee, independent bookshops, and design stores. Dedicate an evening to the neon alleys of Shinjuku and a late-night ramen spot, plus a day exploring the contemporary art museums in Roppongi and the architecture around Omotesando.\n\nHakone (2 nights): Take a break from the city to stay in a traditional ryokan with an onsen. Ride the Hakone Ropeway over the volcanic valley of Owakudani, visit the Hakone Open-Air Museum, and hope for a clear morning view of Mount Fuji across Lake Ashi.\n\nKyoto (4 nights): Wake up early to beat the crowds at Fushimi Inari and the Arashiyama bamboo grove. Spend the afternoons strolling through Gion's wooden machiya townhouses, visiting Kiyomizu-dera at sunset, and exploring the Zen gardens at Ryoan-ji and Nanzen-ji.\n\nOsaka (3 nights): Treat this leg as a food and day-trip base. Walk through Dotonbori and Shinsekai at night for takoyaki and okonomiyaki, browse the kitchenware district at Doguyasuji, and take a quick morning train out to Nara to see Todai-ji and the wandering deer.\n" },
+      ],
+    } as Note["content"],
+    createdAt: new Date(Date.now() - 259200000),
+    updatedAt: new Date(Date.now() - 259200000),
+    userId: "demo",
+  },
+  {
+    id: "5",
+    title: "Reading list",
+    content: {
+      ops: [
+        { insert: "Books to get through this quarter:\n\n" },
+        { insert: "• Thinking in Systems\n• The Design of Everyday Things\n" },
+      ],
+    } as Note["content"],
+    createdAt: new Date(Date.now() - 345600000),
+    updatedAt: new Date(Date.now() - 345600000),
+    userId: "demo",
+  },
+  {
+    id: "6",
+    title: "Weekly groceries",
+    content: {
+      ops: [
+        { insert: "Oat milk, coffee, eggs, spinach, pasta, tomatoes, olive oil.\n" },
+      ],
+    } as Note["content"],
+    createdAt: new Date(Date.now() - 432000000),
+    updatedAt: new Date(Date.now() - 432000000),
+    userId: "demo",
+  },
+  {
+    id: "7",
+    title: "Standup notes",
+    content: {
+      ops: [
+        { insert: "Yesterday: shipped the weather typeahead.\nToday: hero grid layout.\nBlockers: none.\n" },
+      ],
+    } as Note["content"],
+    createdAt: new Date(Date.now() - 518400000),
+    updatedAt: new Date(Date.now() - 518400000),
+    userId: "demo",
+  },
 ];
 
 // Typewriter component for animating note title and content in sequence
@@ -177,20 +226,25 @@ function ResizablePanels({
   const collapseTriggered = useRef(false);
 
   React.useEffect(() => {
-    if (!collapsed) {
-      // Set proportional width: 1/3 of container width, but respect right panel minimum
-      if (containerWidth > 0) {
-        const maxAllowedWidth = Math.min(maxWidth, containerWidth * 0.4);
-        const proportionalWidth = Math.max(
-          minWidth,
-          Math.min(containerWidth / 3, maxAllowedWidth),
-        );
-        setCurrentWidth(proportionalWidth);
-      } else {
-        setCurrentWidth(defaultWidth);
-      }
+    if (collapsed) {
+      // Minimised: shrink the list to its icon rail and tell the parent, so the
+      // note rows switch to their collapsed (icon-only) form.
+      setCurrentWidth(minWidth);
+      onWidthChange?.(minWidth);
+      return;
     }
-  }, [collapsed, defaultWidth, containerWidth, minWidth, maxWidth]);
+    // Set proportional width: 1/3 of container width, but respect right panel minimum
+    if (containerWidth > 0) {
+      const maxAllowedWidth = Math.min(maxWidth, containerWidth * 0.4);
+      const proportionalWidth = Math.max(
+        minWidth,
+        Math.min(containerWidth / 3, maxAllowedWidth),
+      );
+      setCurrentWidth(proportionalWidth);
+    } else {
+      setCurrentWidth(defaultWidth);
+    }
+  }, [collapsed, defaultWidth, containerWidth, minWidth, maxWidth, onWidthChange]);
 
   // Track container width changes for proportional resizing
   React.useEffect(() => {
@@ -202,7 +256,8 @@ function ResizablePanels({
         setContainerWidth(newContainerWidth);
 
         // Update currentWidth proportionally if not currently resizing
-        if (!isResizing.current && newContainerWidth > 0) {
+        // (but never fight a minimised sidebar).
+        if (!isResizing.current && !collapsed && newContainerWidth > 0) {
           // Ensure right panel gets at least 60% by limiting left panel to max 40%
           const maxAllowedWidth = Math.min(maxWidth, newContainerWidth * 0.4);
           const proportionalWidth = Math.max(
@@ -217,7 +272,7 @@ function ResizablePanels({
 
     resizeObserver.observe(containerRef.current);
     return () => resizeObserver.disconnect();
-  }, [minWidth, maxWidth, onWidthChange]);
+  }, [minWidth, maxWidth, onWidthChange, collapsed]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -263,15 +318,17 @@ function ResizablePanels({
 }
 
 // Static component that mimics the notes widget appearance without API calls
-export function LoginNotesWidget({ active = false, beat = "write" }: { active?: boolean; beat?: NotesBeat } = {}) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+export function LoginNotesWidget({ active = false, beat = "write", collapsedSidebar = false }: { active?: boolean; beat?: NotesBeat; collapsedSidebar?: boolean } = {}) {
+  const [isCollapsed, setIsCollapsed] = useState(collapsedSidebar);
   const [panelWidth, setPanelWidth] = useState(300);
 
   const handleToggleCollapse = () => {
     setIsCollapsed((prev) => !prev);
   };
 
-  const note = mockNotes[0];
+  // The hero write-beat shows this note — the full Japan itinerary. It types out
+  // in its entirety while the camera is on it (long on purpose).
+  const note = mockNotes.find((n) => n.id === "4") ?? mockNotes[0];
   const title = note.title;
   const content = note.content.ops
     .filter((op: any) => "insert" in op && typeof op.insert === "string")
@@ -309,11 +366,11 @@ export function LoginNotesWidget({ active = false, beat = "write" }: { active?: 
                   }}
                 >
                   <AnimatePresence>
-                    {mockNotes.map((note, index) => (
+                    {mockNotes.map((note) => (
                       <NoteListItem
                         key={note.id}
                         note={note}
-                        isSelected={index === 0}
+                        isSelected={note.id === "4"}
                         onClick={() => {}}
                         onDelete={() => {}}
                         collapsed={panelWidth < 100}

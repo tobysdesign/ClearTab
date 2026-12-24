@@ -207,6 +207,25 @@ export const tasks = pgTable(
   },
 ).enableRLS();
 
+// A voice recording in progress, shared across a user's tabs/origins/devices (one at a time).
+// The recording client heartbeats `lastHeartbeat`; others read it for awareness + to block a
+// second recording; `command` lets another client ask it to stop & transcribe or discard.
+export const voiceSessions = pgTable(
+  "voice_sessions",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    noteId: uuid("note_id").notNull(),
+    title: text("title"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    lastHeartbeat: timestamp("last_heartbeat", { withTimezone: true }).defaultNow().notNull(),
+    duration: integer("duration").default(0).notNull(),
+    paused: boolean("paused").default(false).notNull(),
+    command: text("command"),
+  },
+).enableRLS();
+
 export const userPreferences = pgTable(
   "user_preferences",
   {

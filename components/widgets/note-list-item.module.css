@@ -98,6 +98,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Live recording badge (replaces the date on the note being recorded). */
+.itemRecording {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #ff6b6b;
+  font-variant-numeric: tabular-nums;
+}
+
+.recDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4b4b;
+  flex-shrink: 0;
+}
+
 .itemContent {
   display: flex;
   align-items: center;
@@ -149,14 +169,16 @@
 .itemPreview {
   font-weight: 400;
   font-size: 14px;
-  line-height: 15px;
+  line-height: 17px;
   color: #8D8D8D;
   width: 100%;
+  /* Respect the note's line breaks, clamped to a couple of lines. */
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  white-space: nowrap;
-  /* Fade the overflow edge instead of an ellipsis */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.4em), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 1.4em), transparent);
 }
 
 /* Deleting state */

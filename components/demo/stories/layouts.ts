@@ -88,14 +88,6 @@ export async function layoutsStory(d: Director, layout: LayoutsContext) {
   await swap(d, layout, 'notes', 'tasks')
   await d.sleep(3200)
 
-  d.spotlight('recorder')
-  d.callout('Swap Widgets', 'Weather ↔ voice note', {
-    target: 'recorder',
-    placement: 'offset-top-left',
-  })
-  await swap(d, layout, 'weather', 'recorder')
-  await d.sleep(3200)
-
   d.spotlight('countdown')
   d.callout('Toggle Widgets', 'Hide Countdown widget', {
     target: 'countdown',
@@ -135,12 +127,4 @@ export async function layoutsStory(d: Director, layout: LayoutsContext) {
     placement: 'offset-bottom-left',
   })
   await d.sleep(3200)
-
-  d.spotlight('recorder')
-  d.callout('Swap Widgets', 'voice note ↔ Weather', {
-    target: 'recorder',
-    placement: 'offset-top-left',
-  })
-  await swap(d, layout, 'weather', 'recorder')
-  await d.sleep(3000)
 }

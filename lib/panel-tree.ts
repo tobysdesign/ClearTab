@@ -26,75 +26,67 @@ function splitNode(direction: PanelDirection, sizes: [number, number], children:
   return { type: 'split', direction, sizes, children }
 }
 
-function utilityGrid(): PanelNode {
-  return splitNode('column', [50, 50], [
-    splitNode('row', [50, 50], [widgetNode('schedule'), widgetNode('weather')]),
-    splitNode('row', [50, 50], [widgetNode('countdown'), widgetNode('recorder')]),
-  ])
+// A column split with one (or both) child pinned to a fixed pixel height, which also forces
+// that child under the ~120px "mini" threshold so it renders as a mini widget. `sizes` are
+// nominal — the pin drives the real height (see AdaptivePanel in beta-adaptive-grid).
+function pinnedColumn(
+  sizes: [number, number],
+  fixedHeightPx: [number | null, number | null],
+  children: [PanelNode, PanelNode],
+): PanelNode {
+  return { type: 'split', direction: 'column', sizes, fixedHeightPx, children }
 }
 
+// Mini-widget pin heights (both < the 120px mini threshold). Tunable.
+const WEATHER_MINI_PX = 112
+const COUNTDOWN_MINI_PX = 96
+
+// Layout 1: Notes fills ~two-thirds on the left; the right third stacks Tasks on top of a
+// Schedule | (Weather over Countdown) row.
 export function notetakerToTree(): PanelNode {
-  return splitNode('row', [48, 52], [
+  return splitNode('row', [62, 38], [
     widgetNode('notes'),
-    splitNode('column', [34, 66], [widgetNode('tasks'), utilityGrid()]),
-  ])
-}
-
-// Focus layout: Tasks (left) + Notes (right). The utilities are present in the tree but
-// hidden by this preset's default visibility, so with them off the tree collapses to a
-// clean Tasks (33%) | Notes (67%). Toggle any utility on and it appears as a slim row
-// beneath Notes.
-export function taskmasterToTree(): PanelNode {
-  return splitNode('row', [33, 67], [
-    widgetNode('tasks'),
-    splitNode('column', [72, 28], [widgetNode('notes'), utilityGrid()]),
-  ])
-}
-
-export function evenToTree(): PanelNode {
-  return splitNode('column', [60, 40], [
-    splitNode('row', [50, 50], [widgetNode('notes'), widgetNode('tasks')]),
-    splitNode('row', [50, 50], [
-      splitNode('row', [50, 50], [widgetNode('schedule'), widgetNode('weather')]),
-      splitNode('row', [50, 50], [widgetNode('countdown'), widgetNode('recorder')]),
+    splitNode('column', [42, 58], [
+      widgetNode('tasks'),
+      splitNode('row', [55, 45], [
+        widgetNode('schedule'),
+        splitNode('column', [50, 50], [widgetNode('weather'), widgetNode('countdown')]),
+      ]),
     ]),
   ])
 }
 
-export function minimalToTree(): PanelNode {
-  // Notes (3/4) + Tasks (1/4) fill most of the height; the four utilities sit in a slim
-  // bottom row as mini widgets. Notes at 75% puts its divider in line with the boundary
-  // before the 4th utility (each utility is 1/4 width), so the vertical lines align.
-  // The utility bar is pinned to a fixed 64px so the four utilities always render as mini
-  // widgets (64px < the 120px mini threshold) and Notes/Tasks fill the remaining height.
-  return {
-    type: 'split',
-    direction: 'column',
-    sizes: [90, 10],
-    fixedHeightPx: [null, 64],
-    children: [
-      splitNode('row', [75, 25], [widgetNode('notes'), widgetNode('tasks')]),
-      // Schedule + Weather + Countdown share the left 75% (a third each); Voice note
-      // takes the right 25%. Making the 3rd/4th divider a single-handle 75% split (like
-      // the Notes|Tasks one above) lines the countdown's right edge up with Notes' — a
-      // nested [[s|w]|[c|r]] would push it ~half a handle to the right at every width.
-      splitNode('row', [75, 25], [
-        splitNode('row', [200 / 3, 100 / 3], [
-          splitNode('row', [50, 50], [widgetNode('schedule'), widgetNode('weather')]),
-          widgetNode('countdown'),
-        ]),
-        widgetNode('recorder'),
-      ]),
-    ],
-  }
+// Layout 3: Schedule (narrow) | Notes (wide) | Tasks (narrow). Weather and Countdown are in the
+// tree but hidden by this preset's default visibility — Weather tucked (pinned mini) above
+// Schedule, Countdown (pinned mini) below Tasks — so with them off the tree collapses to the
+// clean three columns, and toggling either on restores the Layout-2 pairing.
+export function taskmasterToTree(): PanelNode {
+  return splitNode('row', [25, 75], [
+    pinnedColumn([18, 82], [WEATHER_MINI_PX, null], [widgetNode('weather'), widgetNode('schedule')]),
+    splitNode('row', [67, 33], [
+      widgetNode('notes'),
+      pinnedColumn([82, 18], [null, COUNTDOWN_MINI_PX], [widgetNode('tasks'), widgetNode('countdown')]),
+    ]),
+  ])
 }
 
-export function presetToTree(preset: 'notetaker' | 'even' | 'taskmaster' | 'minimal'): PanelNode {
+// Layout 2: three columns — Notes, then Weather (pinned mini) over Schedule, then Tasks over
+// Countdown (pinned mini). All five widgets visible by default.
+export function evenToTree(): PanelNode {
+  return splitNode('row', [42, 58], [
+    widgetNode('notes'),
+    splitNode('row', [50, 50], [
+      pinnedColumn([18, 82], [WEATHER_MINI_PX, null], [widgetNode('weather'), widgetNode('schedule')]),
+      pinnedColumn([82, 18], [null, COUNTDOWN_MINI_PX], [widgetNode('tasks'), widgetNode('countdown')]),
+    ]),
+  ])
+}
+
+export function presetToTree(preset: 'notetaker' | 'even' | 'taskmaster'): PanelNode {
   switch (preset) {
     case 'notetaker': return notetakerToTree()
     case 'taskmaster': return taskmasterToTree()
     case 'even': return evenToTree()
-    case 'minimal': return minimalToTree()
   }
 }
 
@@ -193,6 +185,20 @@ export function collapseForVisibility(
   if (left) return left
   if (right) return right
   return null
+}
+
+// Drop any widget node whose id is no longer known — e.g. a removed widget (like the old
+// 'recorder') left behind in a saved custom layout — collapsing the split around it the same
+// way collapseForVisibility does for hidden widgets. Returns null if nothing known remains.
+export function pruneUnknownWidgets(
+  node: PanelNode,
+  isKnown: (id: string) => boolean,
+): PanelNode | null {
+  if (node.type === 'widget') return isKnown(node.id) ? node : null
+  const left = pruneUnknownWidgets(node.children[0], isKnown)
+  const right = pruneUnknownWidgets(node.children[1], isKnown)
+  if (left && right) return { ...node, children: [left, right] }
+  return left ?? right ?? null
 }
 
 // All widget ids under a subtree.

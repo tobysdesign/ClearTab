@@ -9,10 +9,12 @@ import { WidgetContainer, WidgetContent, WidgetHeader } from "@cleartab/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import countdownStyles from "./countdown-widget-main.module.css";
 import { ClientOnly } from "@/components/ui/safe-motion";
+import { PenIcon } from "@/components/icons";
+import { AddButton } from "@/components/ui/add-button";
 
 // Mock countdown data
 const mockCountdownData = {
-  countdownTitle: "Project Launch",
+  countdownTitle: "Wedding anniversary",
   daysLeft: 12,
   totalDays: 30,
 };
@@ -34,15 +36,9 @@ export function LoginCountdownWidget() {
         return d;
       };
 
-      const getDotClass = (index: number) => {
-        if (index < elapsedDots) {
-          return countdownStyles.pastDot;
-        } else if (index === totalDays - 1) {
-          return countdownStyles.activeDot;
-        } else {
-          return countdownStyles.dot;
-        }
-      };
+      // Match the real Counter widget's resting look: every remaining-day dot
+      // is a solid pink dot (no past/active distinction here).
+      const getDotClass = (_index: number) => countdownStyles.dot;
 
       const ensureDotCount = (n: number) => {
         const cur = el.children.length;
@@ -57,24 +53,17 @@ export function LoginCountdownWidget() {
         }
       };
 
-      const bestGrid = (W: number, H: number, N: number, g: number) => {
-        let best = { rows: 1, cols: N, size: 0 };
-        for (let rows = 1; rows <= N; rows++) {
-          const cols = Math.ceil(N / rows);
-          const dotW = (W - g * (cols - 1)) / cols;
-          const dotH = (H - g * (rows - 1)) / rows;
-          const dot = Math.floor(Math.min(dotW, dotH));
-          if (dot > best.size) best = { rows, cols, size: dot };
-        }
-        return best;
-      };
-
       const layout = () => {
         const W = el.clientWidth;
         const H = el.clientHeight;
         if (!W || !H) return;
         ensureDotCount(count);
-        const { cols, size } = bestGrid(W, H, count, gap);
+        // Fixed 6 columns, so 12 dots read as two rows of six.
+        const cols = 6;
+        const rows = Math.ceil(count / cols);
+        const dotW = (W - gap * (cols - 1)) / cols;
+        const dotH = (H - gap * (rows - 1)) / rows;
+        const size = Math.max(4, Math.floor(Math.min(dotW, dotH)));
         el.style.gap = `${gap}px`;
         el.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
         el.style.setProperty("--dot-size", `${size}px`);
@@ -104,11 +93,13 @@ export function LoginCountdownWidget() {
 
   return (
     <WidgetContainer>
-      <WidgetHeader title="Countdown" />
+      <WidgetHeader title="Counter">
+        <AddButton tooltip="Edit countdown"><PenIcon size={16} /></AddButton>
+      </WidgetHeader>
       <WidgetContent scrollable={false} className={countdownStyles.content}>
         <div className={countdownStyles.mainContainer} style={{ pointerEvents: 'none' }}>
-          {/* Row2: Dots Grid */}
-          <DotGrid count={totalDays} gap={7} />
+          {/* Row2: Dots Grid — one pink dot per remaining day */}
+          <DotGrid count={daysLeft} gap={7} />
 
           {/* Row3: Count and labels */}
           <div className={countdownStyles.bottomSection}>
