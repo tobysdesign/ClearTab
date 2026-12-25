@@ -9,12 +9,47 @@
 
 import React from "react";
 import { Button } from "@cleartab/ui";
-import { MicIcon, ChevronDownIcon, CloseIcon } from "@/components/icons";
+import { MicIcon, ChevronDownIcon, CloseIcon, ArrowUpRightIcon } from "@/components/icons";
 import styles from "./remote-recording-card.module.css";
 
 function formatTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The away toast shown when a recording is live in another tab and its note isn't on screen.
+ *  The whole toast is a link that opens the note here (where the full card + controls live). */
+export function RemoteRecordingToast({
+  title,
+  duration,
+  paused,
+  onView,
+}: {
+  title: string | null;
+  duration: number;
+  paused?: boolean;
+  onView: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.toast}
+      onClick={onView}
+      aria-label="Open the note that is recording in another tab"
+    >
+      <span className={styles.toastText}>
+        <span className={styles.toastTitle}>Voice note active in another tab</span>
+        <span className={styles.toastMeta}>
+          <span className={styles.recDot} aria-hidden />
+          {paused ? "Paused" : formatTime(duration)}
+          <span className={styles.toastNote}>{title?.trim() || "Untitled"}</span>
+        </span>
+      </span>
+      <span className={styles.toastArrow} aria-hidden>
+        <ArrowUpRightIcon size={18} />
+      </span>
+    </button>
+  );
 }
 
 /** The app's recording glyph (public/out icons/recording.svg) — the symbol Chrome shows on a
@@ -50,8 +85,9 @@ export function RemoteRecordingCard({
           <MicIcon size={16} />
         </span>
         <div className={styles.headerText}>
+          {/* The note title isn't repeated here — it's already shown in the editor title above
+              and in the sidebar list. */}
           <span className={styles.title}>Voice note active in another tab</span>
-          <span className={styles.subtitle}>{title?.trim() || "Untitled"}</span>
         </div>
         <span className={styles.timer}>
           <span className={styles.recDot} aria-hidden />
@@ -69,18 +105,18 @@ export function RemoteRecordingCard({
           recording dot (1). Decorative — real affordances live in the browser chrome. */}
       <div className={styles.tabStrip} aria-hidden>
         <span className={styles.tabSearch}>
-          <ChevronDownIcon size={14} />
+          <ChevronDownIcon size={16} />
           <span className={styles.badge2}>2</span>
         </span>
         <span className={styles.tab}>
           <span className={styles.favicon} />
-          <span className={styles.tabLabel}>cleartab.app</span>
+          <span className={styles.tabLabel}>cleartab.app/tab</span>
           <span className={styles.tabRec}>
-            <RecordingGlyph />
+            <RecordingGlyph size={18} />
             <span className={styles.badge1}>1</span>
           </span>
           <span className={styles.tabClose}>
-            <CloseIcon size={12} />
+            <CloseIcon size={14} />
           </span>
         </span>
       </div>

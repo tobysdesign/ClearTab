@@ -512,6 +512,20 @@ export function QuillEditor({
     const onInsertTopBlock = () => {
       const q = quillRef.current;
       if (!q) return;
+      // When the voice-recording pill is the first block, Quill drops a plain insertText("\n")
+      // AFTER the block embed (so the new line lands *below* the recording UI). To put the line
+      // ABOVE it, remove the pill, add the empty top line, then re-add the pill on the line below
+      // it — and re-point the portal at the pill's fresh node.
+      if (findVoicePillIndex(q) === 0) {
+        q.deleteText(0, 1, "api");
+        q.insertText(0, "\n", "user");
+        q.insertEmbed(1, VOICE_PILL, true, "api");
+        const node = editorRef.current?.querySelector(".ql-voice-pill") as HTMLElement | null;
+        setPillNode(node ?? null);
+        q.setSelection(0, 0, "user");
+        q.focus();
+        return;
+      }
       const firstOp = q.getContents().ops?.[0];
       const firstBlockEmpty =
         !!firstOp && typeof firstOp.insert === "string" && firstOp.insert[0] === "\n";
@@ -592,6 +606,39 @@ export function QuillEditor({
     };
     editorEl?.addEventListener("keydown", onShiftEnter, true);
 
+    // Backspace must never delete the voice-pill block. Normal Backspace on an empty line deletes
+    // that (empty) block and merges up; but when the block above is the non-editable pill, Quill's
+    // default deletes the PILL instead. So when the caret is at the start of a block right under the
+    // pill, keep the normal "empty line → delete that block, caret moves up" behaviour but SKIP the
+    // pill: remove this empty block and land the caret on the editable line above the pill. A
+    // non-empty line just protects the pill (no-op). A trailing empty line can't be removed (Quill
+    // needs a final newline), so we only move the caret up past the pill.
+    const onBackspace = (e: KeyboardEvent) => {
+      if (e.key !== "Backspace" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      const q = quillRef.current;
+      if (!q) return;
+      const sel = q.getSelection();
+      if (!sel || sel.length > 0) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const [line, offset] = q.getLine(sel.index) as any;
+      if (!line || offset !== 0) return; // only at the very start of a block
+      if (line.prev?.statics?.blotName !== VOICE_PILL) return; // only guard when the pill is above
+      e.preventDefault();
+      e.stopPropagation();
+      if (line.length() > 1) return; // non-empty line under the pill: just protect the pill
+      // Caret target = end of the editable line above the pill (skip the non-editable pill).
+      const pillIdx = findVoicePillIndex(q);
+      let caretAbove = -1;
+      if (pillIdx > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const [above] = q.getLine(pillIdx - 1) as any;
+        if (above) caretAbove = q.getIndex(above) + Math.max(0, above.length() - 1);
+      }
+      if (sel.index + 1 < q.getLength()) q.deleteText(sel.index, 1, "user"); // remove this empty block
+      if (caretAbove >= 0) q.setSelection(caretAbove, 0, "silent");
+    };
+    editorEl?.addEventListener("keydown", onBackspace, true);
+
     // Clicking the voice-note UI (a non-editable block embed) otherwise lands a dead caret on the
     // embed, so typing is swallowed. Redirect such clicks to the editable line right after it, so
     // you can click the voice UI and start typing in the block below it.
@@ -619,6 +666,7 @@ export function QuillEditor({
       editorEl?.removeEventListener("keydown", onSlashKeyDown, true);
       editorEl?.removeEventListener("keydown", onNavKeyDown, true);
       editorEl?.removeEventListener("keydown", onShiftEnter, true);
+      editorEl?.removeEventListener("keydown", onBackspace, true);
       editorEl?.removeEventListener("mousedown", onPillMouseDown, true);
       editorEl?.removeEventListener("notes:insert-top-block", onInsertTopBlock);
       editorEl?.removeEventListener("notes:focus-body-start", onFocusBodyStart);

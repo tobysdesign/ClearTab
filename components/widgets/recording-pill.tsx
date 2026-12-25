@@ -8,7 +8,14 @@
  */
 
 import React from "react";
-import { Button, SimpleDropdown, SimpleDropdownItem } from "@cleartab/ui";
+import {
+  Button,
+  SimpleDropdown,
+  SimpleDropdownItem,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@cleartab/ui";
 import { CheckIcon, PauseIcon, TrashIcon, MicIcon, ArrowUpRightIcon } from "@/components/icons";
 import { useVoiceRecording, transcribePhaseLabel } from "@/components/providers/voice-recording-provider";
 import { cn } from "@/lib/utils";
@@ -37,27 +44,49 @@ export function VoiceMicButton({
   const { isActive, remoteRecording } = useVoiceRecording();
   // Blocked while this tab records, or while another tab of this origin is recording.
   const blockedByOtherTab = !isActive && !!remoteRecording;
-  const blocked = isActive || blockedByOtherTab;
+  const [popoverOpen, setPopoverOpen] = React.useState(false);
+
+  // Another tab is recording: clicking the mic can't start one here, so it opens a popover that
+  // explains why and links to the active note (where the full card + controls live).
+  if (blockedByOtherTab) {
+    const viewNote = () => {
+      if (remoteRecording && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("select-note", { detail: { id: remoteRecording.noteId } }),
+        );
+      }
+      setPopoverOpen(false);
+    };
+    return (
+      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn(styles.micButton, className)}
+            aria-label="Voice note active in another tab"
+          >
+            <MicIcon size={16} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" sideOffset={6} className={styles.micPopover}>
+          <span className={styles.micPopoverTitle}>Voice note active in another tab</span>
+          <button type="button" className={styles.micPopoverView} onClick={viewNote}>
+            <ArrowUpRightIcon size={14} />
+            View note
+          </button>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   return (
     <button
       type="button"
       className={cn(styles.micButton, className)}
-      onClick={blocked ? undefined : onStart}
-      disabled={blocked}
-      aria-label={
-        blockedByOtherTab
-          ? "Recording in another tab"
-          : isActive
-            ? "Recording voice note"
-            : "Record a voice note"
-      }
-      title={
-        blockedByOtherTab
-          ? "Recording in another tab — finish or discard it first"
-          : isActive
-            ? "Recording…"
-            : "Record a voice note"
-      }
+      onClick={isActive ? undefined : onStart}
+      disabled={isActive}
+      aria-label={isActive ? "Recording voice note" : "Record a voice note"}
+      title={isActive ? "Recording…" : "Record a voice note"}
     >
       <MicIcon size={16} />
     </button>

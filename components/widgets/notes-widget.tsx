@@ -1596,11 +1596,27 @@ export function NotesWidget() {
         hint: "Record and transcribe into this note",
         icon: <MicIcon size={18} />,
         onSelect: (index?: number) => {
+          // A recording is already active in another tab/device: don't silently fail — surface
+          // the same awareness as the mic button, with a shortcut to open that note.
+          const remote = voice.remoteRecording;
+          if (remote && !voice.isActive) {
+            sonnerToast("Voice note active in another tab", {
+              description: "Finish or discard that recording first.",
+              action: {
+                label: "View note",
+                onClick: () =>
+                  window.dispatchEvent(
+                    new CustomEvent("select-note", { detail: { id: remote.noteId } }),
+                  ),
+              },
+            });
+            return;
+          }
           void handleStartVoiceNote(index);
         },
       },
     ],
-    [handleStartVoiceNote],
+    [handleStartVoiceNote, voice.remoteRecording, voice.isActive],
   );
 
   // Re-open the existing persistent draft in the editor (no new draft created), used when

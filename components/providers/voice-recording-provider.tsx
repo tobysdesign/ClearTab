@@ -35,6 +35,7 @@ import { toast as sonnerToast } from "sonner";
 import recorderStyles from "@/components/widgets/recorder-widget.module.css";
 import pillStyles from "@/components/widgets/recording-pill.module.css";
 import { RecordingPill } from "@/components/widgets/recording-pill";
+import { RemoteRecordingToast } from "@/components/widgets/remote-recording-card";
 
 function classifyError(msg: string): VoiceErrorReason {
   const lower = msg.toLowerCase();
@@ -849,39 +850,23 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
       {typeof document !== "undefined" && away
         ? createPortal(<RecordingPill variant="toast" />, document.body)
         : null}
-      {/* Cross-tab awareness toast: a recording is running in another tab and its note isn't
-          the one open here (when it is, the in-note banner covers it). Awareness + the one
-          control we allow — discard, to unblock recording in this tab. */}
+      {/* Cross-tab awareness toast: a recording is running in another tab and its note isn't the
+          one open here. The whole toast opens that note (where the card + controls live). */}
       {typeof document !== "undefined" &&
       remoteRecording &&
       !isActive &&
       remoteRecording.noteId !== openNoteId ? (
         createPortal(
-          <div className={pillStyles.recoveryToast} role="status">
-            <span className={pillStyles.dot} aria-hidden />
-            <span className={pillStyles.recoveryText}>
-              Recording in another tab · {remoteRecording.title?.trim() || "Untitled"} ·{" "}
-              {`${String(Math.floor(remoteRecording.duration / 60)).padStart(2, "0")}:${String(
-                Math.floor(remoteRecording.duration % 60),
-              ).padStart(2, "0")}`}
-            </span>
-            <div className={pillStyles.recoveryActions}>
-              <button
-                type="button"
-                className={pillStyles.recoveryGhost}
-                onClick={discardRemoteRecording}
-              >
-                Discard
-              </button>
-              <button
-                type="button"
-                className={pillStyles.recoveryPrimary}
-                onClick={finishRemoteRecording}
-              >
-                Stop &amp; transcribe
-              </button>
-            </div>
-          </div>,
+          <RemoteRecordingToast
+            title={remoteRecording.title}
+            duration={remoteRecording.duration}
+            paused={remoteRecording.paused}
+            onView={() =>
+              window.dispatchEvent(
+                new CustomEvent("select-note", { detail: { id: remoteRecording.noteId } }),
+              )
+            }
+          />,
           document.body,
         )
       ) : null}

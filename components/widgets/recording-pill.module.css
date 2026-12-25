@@ -234,3 +234,38 @@
   opacity: 0.45;
   cursor: default;
 }
+
+/* Popover shown on the mic button when a recording is active in another tab. */
+.micPopover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  width: 230px;
+}
+
+.micPopoverTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.micPopoverView {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.micPopoverView:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
