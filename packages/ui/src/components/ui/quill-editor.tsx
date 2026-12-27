@@ -738,6 +738,14 @@ export function QuillEditor({
     }
     const at = Math.max(0, Math.min(voicePillIndex, Math.max(0, quill.getLength() - 1)));
     quill.insertEmbed(at, VOICE_PILL, true, "api");
+    // Give the voice note the same empty "type here" line below it in EVERY tab, so the note looks
+    // identical whether you're the one recording or watching from another tab (and if nothing is
+    // typed, all tabs are simply left with one empty block). This is display-only — inserted as
+    // "api" so it never reaches the save; when the recording ends the normal content/value sync
+    // takes over. Idempotent: skip when there's already an empty line right after the pill.
+    if (quill.getText(at + 1, 1) !== "\n") {
+      quill.insertText(at + 1, "\n", "api");
+    }
     const node = editorRef.current?.querySelector(".ql-voice-pill") as HTMLElement | null;
     setPillNode(node ?? null);
   }, [voicePillIndex]);
