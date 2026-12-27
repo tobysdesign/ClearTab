@@ -724,7 +724,10 @@ export function QuillEditor({
         }
       }
     }
-  }, [value]);
+    // Depend on voicePillIndex too: the transcript lands in `value` while the pill is still live
+    // (sync skipped), then the pill is removed. Re-running here when voicePillIndex clears to null
+    // applies that just-arrived content immediately, instead of waiting for the next stray change.
+  }, [value, voicePillIndex]);
 
   // Insert / move / remove the voice-pill placeholder as recording starts and stops.
   useEffect(() => {

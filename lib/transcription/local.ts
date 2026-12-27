@@ -21,6 +21,23 @@ env.allowLocalModels = false // model weights come from the HF hub, cached by th
 
 const pipelineCache = new Map<LocalModel, Promise<AutomaticSpeechRecognitionPipeline>>()
 
+// The model weights (tens of MB) live in the browser Cache API. By default that's "best-effort"
+// storage the browser may evict under disk pressure — which would silently re-download the model
+// on a later visit. Ask for persistent storage so it's kept on disk and downloaded only once per
+// machine. Best-effort and fire-and-forget: Chrome grants it from engagement heuristics (and the
+// extension gets it automatically); if denied, nothing breaks — the cache just stays evictable.
+let persistRequested = false
+async function requestPersistentStorage(): Promise<void> {
+  if (persistRequested || typeof navigator === 'undefined' || !navigator.storage?.persist) return
+  persistRequested = true
+  try {
+    if (await navigator.storage.persisted()) return
+    await navigator.storage.persist()
+  } catch {
+    /* ignore */
+  }
+}
+
 async function hasWebGPU(): Promise<boolean> {
   const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
   if (!gpu) return false
@@ -103,7 +120,17 @@ export async function transcribeLocal(
     opts.onProgress?.({ stage: 'transcribe' })
     return { text: 'fake local transcript' }
   }
-  const asr = await getPipeline(opts.model, opts.onProgress)
+  // Keep the model on disk so it's downloaded once per machine, not re-fetched after an eviction.
+  void requestPersistentStorage()
+  // transformers.js fires "progress" events even when it's reading the model from the browser
+  // cache (not downloading), which made every transcription flash "Downloading model…". If the
+  // model is already cached, hide those download events so the UI goes straight to "Transcribing…";
+  // only a genuine first-time download shows a download bar.
+  const cached = await isModelCached(opts.model).catch(() => false)
+  const onProgress: typeof opts.onProgress = cached
+    ? (p) => { if (p.stage !== 'download') opts.onProgress?.(p) }
+    : opts.onProgress
+  const asr = await getPipeline(opts.model, onProgress)
   const audio = await blobToFloat32(blob)
   opts.onProgress?.({ stage: 'transcribe' })
   const result = (await asr(audio, { chunk_length_s: 30, stride_length_s: 5 })) as

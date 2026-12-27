@@ -47,6 +47,7 @@ export async function runTranscription(args: RunTranscriptionArgs): Promise<void
     if (result?.success && typeof result.data?.text === 'string') await onComplete(result.data.text)
     else onError(result?.error || 'Failed to transcribe audio')
   } catch (e) {
+    console.error('[asr] transcription threw:', e)
     onError(e instanceof Error ? e.message : 'Failed to transcribe audio')
   }
 }
