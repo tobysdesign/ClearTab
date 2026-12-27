@@ -1202,9 +1202,21 @@ export function NotesWidget() {
         return;
       }
 
-      // Draft notes live only in memory – treat delete as discard
+      // Draft notes live only in memory – delete just discards them. Don't recreate another blank:
+      // drop the compose row, and if the draft was the open note, move to an existing note (or a
+      // fresh blank only when there are none).
       if (noteId.startsWith("draft-")) {
-        handleCreateNew();
+        const wasActiveDraft = activeNoteIdRef.current === noteId;
+        setDraftNote((prev) => (prev && prev.id === noteId ? null : prev));
+        if (wasActiveDraft) {
+          const firstNote = notes[0] ?? null;
+          if (firstNote) {
+            activeNoteRef.current = null; // skip re-saving the draft we're discarding
+            handleSelectNote(firstNote);
+          } else {
+            handleCreateNew();
+          }
+        }
         sonnerToast.info("Draft discarded", { duration: 2000 });
         return;
       }
@@ -1223,7 +1235,16 @@ export function NotesWidget() {
       setDeletingNoteId(noteId);
 
       if (wasActive) {
-        handleCreateNew();
+        // Deleting the open note moves to an adjacent existing note — it must NOT spawn a fresh
+        // blank note (the blank note is only for a clean first-run start, not a side effect of
+        // delete). Fall back to the blank compose row only when no notes are left.
+        const nextNote = notes[noteIndex + 1] ?? notes[noteIndex - 1] ?? null;
+        if (nextNote) {
+          activeNoteRef.current = null; // skip re-saving the note we're deleting on switch
+          handleSelectNote(nextNote);
+        } else {
+          handleCreateNew();
+        }
       }
 
       const snapshot: SavedNoteSnapshot = {
@@ -1281,6 +1302,7 @@ export function NotesWidget() {
       insertNoteAtIndex,
       restoreActiveNoteState,
       handleCreateNew,
+      handleSelectNote,
       cancelPendingDelete,
       handleUndoDelete,
     ],
@@ -1516,6 +1538,28 @@ export function NotesWidget() {
     registerVoiceSink(handleVoiceOutcome);
   }, [registerVoiceSink, handleVoiceOutcome]);
 
+  // The first-ever transcription on this machine downloads the model (tens of MB). Surface that as
+  // a toast — not inline on the note — updating the % as it climbs and dismissing when it's done.
+  // After this one-time download the model is kept on disk, so it never shows again.
+  const downloadToastRef = useRef<ReturnType<typeof toast> | null>(null);
+  useEffect(() => {
+    const phase = voice.transcribePhase;
+    if (phase?.kind === "downloading") {
+      const title = `Downloading transcription model… ${phase.percent}%`;
+      if (downloadToastRef.current) {
+        downloadToastRef.current.update({ id: downloadToastRef.current.id, title });
+      } else {
+        downloadToastRef.current = toast({
+          title,
+          description: "One-time download — kept on this device afterwards.",
+        });
+      }
+    } else if (downloadToastRef.current) {
+      downloadToastRef.current.dismiss();
+      downloadToastRef.current = null;
+    }
+  }, [voice.transcribePhase, toast]);
+
   // Mic (in the editor): record into the OPEN note — no new note is spawned. A fresh draft is
   // persisted first so the transcript has a stable id to land on.
   // Last known caret index in the editor, so a voice note inserts where it was started.
@@ -1701,7 +1745,11 @@ export function NotesWidget() {
       <SimpleDropdownItem onClick={handleMakeTasksWithAi}>
         Make tasks with AI
       </SimpleDropdownItem>
-      <SimpleDropdownItem onClick={handleDeleteActiveNote} disabled={isNewNote} variant="danger">
+      <SimpleDropdownItem
+        onClick={handleDeleteActiveNote}
+        disabled={isNewNote && notes.length === 0}
+        variant="danger"
+      >
         Delete
       </SimpleDropdownItem>
       <div className={notesStyles.noteMetaMenu}>
@@ -2078,16 +2126,10 @@ export function NotesWidget() {
                           : engine === "gemini"
                             ? "Transcription using Gemini (cloud)"
                             : "Transcription in progress";
-                    // For the note being transcribed right now, follow the live phase
-                    // (download → transcribe) instead of a static label.
-                    const livePhase =
-                      voice.activeVoiceNoteId === activeNote?.id ? voice.transcribePhase : null;
-                    const transcribeTitle =
-                      livePhase?.kind === "downloading"
-                        ? `Downloading model… ${livePhase.percent}%`
-                        : livePhase?.kind === "download-complete"
-                          ? "Download complete"
-                          : "Transcribing voice note...";
+                    // The model-download step (first time per machine) is surfaced as a toast, not
+                    // here — see the downloading-toast effect. The in-note card stays focused on
+                    // this note's own status.
+                    const transcribeTitle = "Transcribing voice note...";
                     return (
                       <div className={notesStyles.inNoteTranscribingCard}>
                         <span className={notesStyles.inNoteTranscribingTitle}>
