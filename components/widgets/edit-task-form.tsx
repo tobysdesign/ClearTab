@@ -10,6 +10,10 @@ import { EMPTY_QUILL_CONTENT, type QuillDelta } from '@/shared/schema'
 
 // Module-level Set to track forms that are creating tasks (survives React StrictMode remounts)
 const creatingForms = new Set<string>();
+// Temp ids ('creating-…') of in-flight creates whose task was closed while still empty. The create's
+// own .then checks THIS (per-create) instead of a single shared flag, so discarding one abandoned
+// empty task never affects a different new task created on the same kept-mounted form.
+const pendingDiscards = new Set<string>();
 
 // Removed Popover components and formatDateSmart as they're no longer needed
 import { TaskEditor } from '@/components/ui/task-editor'
@@ -138,9 +142,6 @@ export function EditTaskForm({
   const createdTaskIdRef = React.useRef<string | null>(null);
   const hasInitializedRef = React.useRef<boolean>(false);
   const backgroundSaveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
-  // Set when a brand-new task is closed while still empty but its initial create
-  // is still in flight -- the create's .then discards it instead of keeping it.
-  const discardOnEmptyCloseRef = React.useRef<boolean>(false);
 
   // Initialize content with either the task content or the selected text from editor
   const initialContent = React.useMemo(() => {
@@ -272,8 +273,10 @@ export function EditTaskForm({
           // Clean up the form key from the Set
           creatingForms.delete(formKey);
 
-          // The form was already closed while empty -- discard this task instead of keeping it
-          if (discardOnEmptyCloseRef.current) {
+          // This exact task was closed while still empty (its temp id was marked) -- discard the
+          // created result instead of keeping it. Per-create, so it can't affect another new task.
+          if (pendingDiscards.has(tempId)) {
+            pendingDiscards.delete(tempId);
             createdTaskIdRef.current = null;
             apiFetch(`/api/tasks?id=${result.id}`, { method: 'DELETE' }).catch(() => {});
             return;
@@ -337,9 +340,9 @@ export function EditTaskForm({
           console.log('🗑️ EditTaskForm - Discarding empty new task on close');
           apiFetch(`/api/tasks?id=${createdId}`, { method: 'DELETE' }).catch(() => {});
           onSave?.({ id: createdId } as Task, 'delete');
-        } else {
-          // Initial create still in flight: tell its .then to discard the result
-          discardOnEmptyCloseRef.current = true;
+        } else if (createdId) {
+          // Initial create still in flight: mark THIS create's temp id so its .then discards it.
+          pendingDiscards.add(createdId);
         }
         return;
       }
