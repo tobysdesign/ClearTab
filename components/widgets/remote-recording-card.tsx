@@ -8,7 +8,7 @@
  */
 
 import React from "react";
-import { Button } from "@cleartab/ui";
+import { Button, Tooltip, TooltipTrigger, TooltipContent } from "@cleartab/ui";
 import { MicIcon, ChevronDownIcon, CloseIcon, ArrowUpRightIcon } from "@/components/icons";
 import styles from "./remote-recording-card.module.css";
 
@@ -31,25 +31,24 @@ export function RemoteRecordingToast({
   onView: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={styles.toast}
-      onClick={onView}
-      aria-label="View note"
-      title="View note"
-    >
-      <span className={styles.toastText}>
-        <span className={styles.toastTitle}>Voice note active in another tab</span>
-        <span className={styles.toastMeta}>
-          <span className={styles.recDot} aria-hidden />
-          {paused ? "Paused" : formatTime(duration)}
-          <span className={styles.toastNote}>{title?.trim() || "Untitled"}</span>
-        </span>
-      </span>
-      <span className={styles.toastArrow} aria-hidden title="View note">
-        <ArrowUpRightIcon size={18} />
-      </span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className={styles.toast} onClick={onView} aria-label="View note">
+          <span className={styles.toastText}>
+            <span className={styles.toastTitle}>Voice note active in another tab</span>
+            <span className={styles.toastMeta}>
+              <span className={styles.recDot} aria-hidden />
+              {paused ? "Paused" : formatTime(duration)}
+              <span className={styles.toastNote}>{title?.trim() || "Untitled"}</span>
+            </span>
+          </span>
+          <span className={styles.toastArrow} aria-hidden>
+            <ArrowUpRightIcon size={18} />
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>View note</TooltipContent>
+    </Tooltip>
   );
 }
 
