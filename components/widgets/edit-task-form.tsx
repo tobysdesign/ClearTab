@@ -2,7 +2,6 @@
 
 // Icons replaced with ASCII placeholders
 import React, { useEffect, useState, useTransition } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import type { Task } from '@/shared/schema'
 import { useDebounce } from '@/hooks/use-debounce'
 import dynamic from 'next/dynamic'
@@ -24,18 +23,30 @@ import { AddIcon } from '@/components/icons'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useToast } from '@cleartab/ui'
+import { useToast, Tooltip, TooltipTrigger, TooltipContent } from '@cleartab/ui'
 import styles from './edit-task-form.module.css'
 
 /** The checkbox glyph inside the Mark Complete / Incomplete buttons. The check
  *  path draws in (complete) or out (incomplete) on hover via stroke-dashoffset —
  *  direction is set by the parent button class. */
 function CompletionCheckbox() {
+  const d = 'M1 4.7L4.2 7.8L11 1'
   return (
     <span className={styles.checkbox}>
       <svg className={styles.checkmark} viewBox="0 0 12 9" fill="none" aria-hidden="true">
+        {/* Static, faint check — always present so the box never reads fully empty. */}
         <path
-          d="M1 4.7L4.2 7.8L11 1"
+          className={styles.checkStatic}
+          d={d}
+          stroke="currentColor"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Animated check — draws in (complete) or out (reopen) on hover. */}
+        <path
+          className={styles.checkAnimated}
+          d={d}
           pathLength={1}
           stroke="currentColor"
           strokeWidth={1.6}
@@ -508,15 +519,25 @@ export function EditTaskForm({
 
   const isCompleted = form.watch('isCompleted');
 
+  // After a click the cursor usually stays on the button, which would instantly replay the hover
+  // preview (showing the OPPOSITE state) right as you toggle — looks like it bounced back. Suppress
+  // the hover preview until the mouse actually leaves and re-enters, so it only previews a fresh hover.
+  const [suppressHoverPreview, setSuppressHoverPreview] = useState(false);
+
   return (
     <div className={styles.formContainer}>
       {/* X close floats top-right; the title starts at the top beside it (Figma). */}
-      <ActionButton
-        variant="close"
-        onClick={onClose}
-        aria-label="Close"
-        className={styles.closeButton}
-      />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ActionButton
+            variant="close"
+            onClick={onClose}
+            aria-label="Close"
+            className={styles.closeButton}
+          />
+        </TooltipTrigger>
+        <TooltipContent>Close</TooltipContent>
+      </Tooltip>
 
       <div className={styles.formContent}>
         {isLoadingTask ? (
@@ -626,6 +647,7 @@ export function EditTaskForm({
               >
                 <AddIcon size={18} />
                 <span>Add task</span>
+                <kbd className={styles.shortcutHint} aria-hidden="true">⌘↵</kbd>
               </button>
             ) : (
               // One persistent button so the fill/border transition smoothly
@@ -636,22 +658,16 @@ export function EditTaskForm({
                   isCompleted
                     ? `${styles.tertiaryBtn} ${styles.markIncomplete}`
                     : `${styles.primaryBtn} ${styles.markComplete}`
-                }`}
-                onClick={() => setCompleted(!isCompleted)}
+                } ${suppressHoverPreview ? styles.suppressHoverPreview : ''}`}
+                onClick={() => {
+                  setCompleted(!isCompleted);
+                  setSuppressHoverPreview(true);
+                }}
+                onMouseLeave={() => setSuppressHoverPreview(false)}
               >
                 <CompletionCheckbox />
-                <span className={styles.toggleLabel}>
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span
-                      key={isCompleted ? 'incomplete' : 'complete'}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.16, ease: 'easeOut' }}
-                    >
-                      {isCompleted ? 'Mark Incomplete' : 'Mark Complete'}
-                    </motion.span>
-                  </AnimatePresence>
+                <span className={`${styles.toggleLabel} ${isCompleted ? styles.labelDone : ''}`}>
+                  Task Completed
                 </span>
               </button>
             )}
