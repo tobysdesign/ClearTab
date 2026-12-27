@@ -235,6 +235,23 @@ export function EditTaskForm({
     if (!task?.id && !createdTaskIdRef.current && isCreating && !creatingForms.has(formKey)) {
       console.log('🆕 Creating initial task immediately');
 
+      // This form is kept mounted and reused across tasks, and taskDataRef isn't cleared on close —
+      // so a fresh "+ Add task" would otherwise inherit the previously edited task's title/content.
+      // Reset to blank before snapshotting (unless we're seeding from selected editor text).
+      if (!initialDescription) {
+        const blank = {
+          title: '',
+          content: JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)),
+          isCompleted: false,
+          isHighPriority: false,
+          dueDate: null,
+        };
+        taskDataRef.current = JSON.parse(JSON.stringify(blank));
+        form.reset(blank);
+        setLocalTitle('');
+        setCurrentContent(JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)));
+      }
+
       // Mark this form as creating (survives StrictMode remount)
       creatingForms.add(formKey);
       hasInitializedRef.current = true;
@@ -280,7 +297,12 @@ export function EditTaskForm({
           creatingForms.delete(formKey);
         });
     }
-  }, []); // Only run once on mount
+    // Re-run when a new-task session begins. This form is kept mounted (stable key, re-targeted per
+    // task), so a `[]` effect would only ever create the FIRST task opened — every new task after
+    // that got no server id and silently failed every save. Depending on isCreating/task?.id lets
+    // it create each new task; the createdTaskIdRef + creatingForms guards still prevent duplicates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCreating, task?.id]);
 
   // Reset the initialized task ref when the component unmounts or task changes
   useEffect(() => {
