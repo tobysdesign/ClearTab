@@ -1,9 +1,28 @@
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
+import { readFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 import bundleAnalyzer from '@next/bundle-analyzer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// Build identity baked into every surface so a version/code mismatch is obvious (see lib/version.ts).
+// The extension build passes APP_VERSION/GIT_SHA/BUILD_TIME explicitly (its build dir has no .git);
+// web/Vercel and local dev fall back to package.json, the Vercel commit, or a local `git` call.
+const pkgVersion = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')).version;
+const appVersion = process.env.APP_VERSION || pkgVersion;
+const gitSha =
+  process.env.GIT_SHA ||
+  (process.env.VERCEL_GIT_COMMIT_SHA && process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)) ||
+  (() => {
+    try {
+      return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname }).toString().trim();
+    } catch {
+      return 'local';
+    }
+  })();
+const buildTime = process.env.BUILD_TIME || new Date().toISOString();
 
 /** @type {import('next').NextConfig} */
 const withBundleAnalyzer = bundleAnalyzer({
@@ -47,6 +66,9 @@ const nextConfig = {
   devIndicators: false,
   env: {
     IS_EXTENSION: String(isExtensionBuild),
+    APP_VERSION: appVersion,
+    GIT_SHA: gitSha,
+    BUILD_TIME: buildTime,
   },
   compress: true,
   poweredByHeader: false,

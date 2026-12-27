@@ -42,6 +42,21 @@ const apiBase = new URL(option("api") || process.env.EXTENSION_API_BASE_URL || "
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const log = (message) => console.log(`\x1b[36m[extension]\x1b[0m ${message}`);
 
+// Build identity, computed ONCE up front so the manifest version, the version baked into the app
+// (lib/version.ts via next.config), and the console print all match. Dev builds get a monotonic
+// 4th segment (0.1.0.N) so each reload shows a new version in chrome://extensions; the store build
+// keeps the clean pkg.version. The build dir is a copy without .git, so read the SHA from ROOT here
+// and hand it to the Next build.
+const buildVersion = zip ? pkg.version : `${pkg.version}.${nextBuildNumber()}`;
+const buildSha = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT }).toString().trim();
+  } catch {
+    return "local";
+  }
+})();
+const buildTime = new Date().toISOString();
+
 // Not copied to the staging folder: server-only code, build output, tooling, secrets, and
 // leftovers of the old extension in public/
 const EXCLUDE = new Set([
@@ -103,6 +118,9 @@ function build() {
       NODE_ENV: "production",
       IS_EXTENSION: "true",
       NEXT_PUBLIC_API_BASE_URL: apiBase,
+      APP_VERSION: buildVersion,
+      GIT_SHA: buildSha,
+      BUILD_TIME: buildTime,
       NEXT_TELEMETRY_DISABLED: "1",
     },
   });
@@ -207,13 +225,14 @@ function nextBuildNumber() {
 
 function writeManifest() {
   const devKey = zip ? null : fs.readFileSync(DEV_KEY_FILE, "utf8").trim();
-  const version = zip ? pkg.version : `${pkg.version}.${nextBuildNumber()}`;
-  log(`Version ${version}`);
+  // Reuse the version computed once at startup (don't call nextBuildNumber() again — that would
+  // bump the counter a second time and drift the manifest from the version baked into the app).
+  log(`Version ${buildVersion} (${buildSha})`);
   const manifest = {
     manifest_version: 3,
     name: "ClearTab",
     short_name: "ClearTab",
-    version,
+    version: buildVersion,
     description: "Your notes, tasks, calendar and weather in every new tab.",
     chrome_url_overrides: { newtab: "index.html" },
     // identity: the sign-in window; storage: the sign-in token (this device only)

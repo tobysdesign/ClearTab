@@ -15,6 +15,7 @@ import { LayoutProvider } from "@/hooks/use-layout";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { VoiceRecordingProvider } from "@/components/providers/voice-recording-provider";
 import { usePathname } from "next/navigation";
+import { logVersion } from "@/lib/version";
 
 function ChatOverlayWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -30,6 +31,11 @@ function ChatOverlayWrapper({ children }: { children: React.ReactNode }) {
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {
+  // Print this surface's build identity once on boot (extension / web / local-dev + version + commit)
+  // so a version mismatch between surfaces is obvious. Also exposed as window.__CLEARTAB_VERSION__.
+  React.useEffect(() => {
+    logVersion();
+  }, []);
 
   return (
     <QueryProvider>
