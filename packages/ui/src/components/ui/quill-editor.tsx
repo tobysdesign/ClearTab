@@ -506,6 +506,17 @@ export function QuillEditor({
     };
     editorEl?.addEventListener("keydown", onSlashKeyDown, true);
 
+    // Accessibility: reserve Tab for focus navigation instead of Quill's default indent. Capture
+    // phase + stopPropagation keeps Quill's keyboard module from handling it; NOT calling
+    // preventDefault lets the browser move focus to the next/previous control naturally. Indenting
+    // will get its own explicit control. When the "/" menu is open, onSlashKeyDown (above) owns Tab
+    // (it confirms the selection), so skip then.
+    const onTabFocus = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || slashRef.current) return;
+      e.stopPropagation();
+    };
+    editorEl?.addEventListener("keydown", onTabFocus, true);
+
     // Return-from-title (Notion-style): the title dispatches this on the editor to drop a new
     // empty block at the very top and move the caret into it. If the first block is already an
     // empty line, just focus it instead of stacking a blank one.
@@ -665,6 +676,7 @@ export function QuillEditor({
 
     return () => {
       editorEl?.removeEventListener("keydown", onSlashKeyDown, true);
+      editorEl?.removeEventListener("keydown", onTabFocus, true);
       editorEl?.removeEventListener("keydown", onNavKeyDown, true);
       editorEl?.removeEventListener("keydown", onShiftEnter, true);
       editorEl?.removeEventListener("keydown", onBackspace, true);
