@@ -23,7 +23,7 @@ export async function GET() {
     // postgres-js (this pooled config) won't accept a Date param — pass an ISO string and cast.
     const cutoff = new Date(Date.now() - STALE_MS).toISOString();
     const rows = await pgClient`
-      SELECT user_id, note_id, title, started_at, last_heartbeat, duration, paused, command
+      SELECT user_id, note_id, title, started_at, last_heartbeat, duration, paused, command, insert_index
       FROM voice_sessions
       WHERE user_id = ${session.user.id} AND last_heartbeat > ${cutoff}::timestamptz
       LIMIT 1`;
@@ -50,16 +50,18 @@ export async function PUT(request: NextRequest) {
     const title = typeof body?.title === "string" ? body.title : null;
     const duration = Number.isFinite(body?.duration) ? Math.floor(body.duration) : 0;
     const paused = !!body?.paused;
+    const insertIndex = Number.isFinite(body?.insertIndex) ? Math.floor(body.insertIndex) : null;
     const rows = await pgClient`
-      INSERT INTO voice_sessions (user_id, note_id, title, duration, paused, started_at, last_heartbeat)
-      VALUES (${session.user.id}, ${noteId}, ${title}, ${duration}, ${paused}, now(), now())
+      INSERT INTO voice_sessions (user_id, note_id, title, duration, paused, insert_index, started_at, last_heartbeat)
+      VALUES (${session.user.id}, ${noteId}, ${title}, ${duration}, ${paused}, ${insertIndex}, now(), now())
       ON CONFLICT (user_id) DO UPDATE SET
         note_id = EXCLUDED.note_id,
         title = EXCLUDED.title,
         duration = EXCLUDED.duration,
         paused = EXCLUDED.paused,
+        insert_index = EXCLUDED.insert_index,
         last_heartbeat = now()
-      RETURNING user_id, note_id, title, started_at, last_heartbeat, duration, paused, command`;
+      RETURNING user_id, note_id, title, started_at, last_heartbeat, duration, paused, command, insert_index`;
     return NextResponse.json({ success: true, data: rows[0] ?? null });
   } catch (error) {
     console.error("Error upserting voice session:", error);

@@ -97,6 +97,8 @@ export interface RemoteRecording {
   /** Elapsed seconds, kept live via the cross-tab channel. */
   duration: number;
   paused: boolean;
+  /** Block index of the voice note in its content, so its UI renders at the same spot here. */
+  insertIndex: number | null;
 }
 
 export interface VoiceRecordingValue {
@@ -400,11 +402,13 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
       // (same-origin lock), or in a different origin/device (shared server flag). The mic button
       // is also disabled in that state; this is the safety net for other entry points.
       const liveLocal = await voiceRecovery.isRecordingLive();
-      let serverRow: { noteId?: string; title?: string | null; duration?: number; paused?: boolean } | null = null;
+      let serverRow:
+        | { noteId?: string; title?: string | null; duration?: number; paused?: boolean; insertIndex?: number | null }
+        | null = null;
       if (!liveLocal) {
         try {
           serverRow = (
-            await fetch("/api/voice-sessions", { credentials: "include" }).then((r) => r.json())
+            await apiFetch("/api/voice-sessions", { credentials: "include" }).then((r) => r.json())
           )?.data;
         } catch {
           serverRow = null;
@@ -421,6 +425,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
                 title: null,
                 duration: Math.max(0, Math.floor((Date.now() - meta.startedAt) / 1000)),
                 paused: false,
+                insertIndex: null,
               },
             );
           }
@@ -431,6 +436,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
             title: serverRow.title ?? null,
             duration: typeof serverRow.duration === "number" ? serverRow.duration : 0,
             paused: !!serverRow.paused,
+            insertIndex: typeof serverRow.insertIndex === "number" ? serverRow.insertIndex : null,
           });
         }
         sonnerToast("Already recording elsewhere", {
@@ -500,13 +506,14 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
         title: recordingNoteTitle,
         duration,
         paused: state === "paused",
+        insertIndex: insertAtRef.current,
       });
       wasBroadcastingRef.current = true;
     } else if (wasBroadcastingRef.current) {
       voiceRecovery.broadcastVoice({ type: "stopped" });
       wasBroadcastingRef.current = false;
       // Clear the shared server flag so other origins/devices unblock too.
-      void fetch("/api/voice-sessions", { method: "DELETE", credentials: "include" }).catch(
+      void apiFetch("/api/voice-sessions", { method: "DELETE", credentials: "include" }).catch(
         () => {},
       );
     }
@@ -523,6 +530,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
           title: msg.title,
           duration: msg.duration,
           paused: msg.paused,
+          insertIndex: msg.insertIndex,
         });
       } else if (msg.type === "stopped") {
         // Single-recording-per-user model: a stop always clears the mirror, whatever its source.
@@ -560,6 +568,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
           title: null,
           duration: Math.max(0, Math.floor((Date.now() - meta.startedAt) / 1000)),
           paused: false,
+          insertIndex: null,
         };
       });
     })();
@@ -594,7 +603,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
     const poll = async () => {
       if (stopped || isActiveRef.current) return;
       try {
-        const res = await fetch("/api/voice-sessions", { credentials: "include" }).then((r) =>
+        const res = await apiFetch("/api/voice-sessions", { credentials: "include" }).then((r) =>
           r.json(),
         );
         if (stopped || isActiveRef.current) return;
@@ -605,6 +614,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
             title: row.title ?? null,
             duration: typeof row.duration === "number" ? row.duration : 0,
             paused: !!row.paused,
+            insertIndex: typeof row.insertIndex === "number" ? row.insertIndex : null,
           });
           if (remoteSourceRef.current !== "broadcast") remoteSourceRef.current = "server";
         } else if (remoteSourceRef.current === "server") {
@@ -638,7 +648,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
     const beat = async () => {
       if (stopped) return;
       try {
-        const res = await fetch("/api/voice-sessions", {
+        const res = await apiFetch("/api/voice-sessions", {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -647,6 +657,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
             title: titleRef.current,
             duration: durationRef.current,
             paused: pausedRef.current,
+            insertIndex: insertAtRef.current,
           }),
         }).then((r) => r.json());
         if (stopped) return;
@@ -671,7 +682,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
     const noteId = remoteRecording?.noteId;
     if (noteId) voiceRecovery.broadcastVoice({ type: "discard", noteId }); // same-origin, instant
     // Cross-origin/device: queue the command on the server flag for the recording client to pick up.
-    void fetch("/api/voice-sessions", {
+    void apiFetch("/api/voice-sessions", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -690,7 +701,7 @@ export function VoiceRecordingProvider({ children }: { children: React.ReactNode
   const finishRemoteRecording = useCallback(() => {
     const noteId = remoteRecording?.noteId;
     if (noteId) voiceRecovery.broadcastVoice({ type: "finish", noteId }); // same-origin, instant
-    void fetch("/api/voice-sessions", {
+    void apiFetch("/api/voice-sessions", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

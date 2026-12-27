@@ -29,8 +29,8 @@ import {
   useVoiceRecording,
   type VoiceOutcome,
 } from "@/components/providers/voice-recording-provider";
-import { RecordingPill, VoiceMicButton } from "./recording-pill";
-import { RemoteRecordingCard } from "./remote-recording-card";
+import { VoiceMicButton } from "./recording-pill";
+import { VoiceNoteBlock } from "./voice-note-block";
 import type { SlashCommand } from "@/components/ui/quill-editor";
 import { WidgetHeader, WidgetContainer, WidgetLoader } from "@cleartab/ui";
 import { AnimatePresence } from "framer-motion";
@@ -1531,8 +1531,18 @@ export function NotesWidget() {
     // below it — never under a stray empty line. Once the note has text, it drops in at the
     // "/" position or the live caret.
     const content = activeNoteRef.current?.content;
-    const bodyEmpty = !content || deltaToPlainText(normalizeNoteContent(content)).trim() === "";
-    const insertAt = bodyEmpty ? 0 : (atIndex ?? lastCaretRef.current ?? 0);
+    const plain = content ? deltaToPlainText(normalizeNoteContent(content)) : "";
+    const bodyEmpty = plain.trim() === "";
+    let insertAt = bodyEmpty ? 0 : (atIndex ?? lastCaretRef.current ?? 0);
+    // If the caret sits on a line-ending newline (the end of a line that still has content after
+    // it), inserting the voice block there splits that newline off as a stray empty paragraph
+    // below the pill. Nudge one past the newline so the block lands at the start of the next line
+    // instead — no empty block. This index also drives the shared insert_index (other tabs) and
+    // where the transcript lands, so all three stay consistent. A trailing newline at the very end
+    // is left alone (its empty line below the pill is wanted).
+    if (!bodyEmpty && plain[insertAt] === "\n" && insertAt + 1 < plain.length) {
+      insertAt += 1;
+    }
     voiceStartIndexRef.current = insertAt;
     let noteId = activeNoteIdRef.current;
     if (!noteId) return;
@@ -1572,17 +1582,25 @@ export function NotesWidget() {
     await startVoice(noteId, insertAt != null ? { atIndex: insertAt } : undefined);
   }, [voiceActive, createNote, startVoice, toast]);
 
-  // The pill lives in the editor when the active voice note is the note on screen.
+  // The voice-note block lives inline in the editor when this note's voice note is active — either
+  // recorded in THIS tab (the live pill) or in ANOTHER tab/device (the awareness card). Same slot,
+  // same shared position, so both tabs render the note identically.
   const showInEditorPill =
     voice.isActive &&
     !!voice.activeVoiceNoteId &&
     voice.activeVoiceNoteId === (activeNote?.id ?? null);
+  const showRemoteBlock =
+    !voice.isActive && !!voice.remoteRecording && voice.remoteRecording.noteId === activeNote?.id;
+  const remoteInsertIndex = voice.remoteRecording?.insertIndex;
 
-  // Place the in-flow placeholder at the start index while recording this open note; clear it
-  // when the note isn't on screen (the away toast takes over) or the session ends.
+  // Place the in-flow placeholder at the voice note's index while it's active on this note; clear
+  // it when the note isn't on screen or the session ends. For a remote recording the index comes
+  // from the shared flag (clamped by the editor); fall back to the end if it's not known yet.
   useEffect(() => {
-    setVoicePillIndex(showInEditorPill ? voiceStartIndexRef.current : null);
-  }, [showInEditorPill]);
+    if (showInEditorPill) setVoicePillIndex(voiceStartIndexRef.current);
+    else if (showRemoteBlock) setVoicePillIndex(remoteInsertIndex ?? Number.MAX_SAFE_INTEGER);
+    else setVoicePillIndex(null);
+  }, [showInEditorPill, showRemoteBlock, remoteInsertIndex]);
   useEffect(() => {
     if (!voice.isActive) voiceStartIndexRef.current = null;
   }, [voice.isActive]);
@@ -2005,17 +2023,8 @@ export function NotesWidget() {
                   }
                 }}
               >
-                {!voice.isActive &&
-                voice.remoteRecording &&
-                voice.remoteRecording.noteId === activeNote?.id ? (
-                  <RemoteRecordingCard
-                    title={voice.remoteRecording.title}
-                    duration={voice.remoteRecording.duration}
-                    paused={voice.remoteRecording.paused}
-                    onFinish={voice.finishRemoteRecording}
-                    onDiscard={voice.discardRemoteRecording}
-                  />
-                ) : null}
+                {/* The "active in another tab" card is no longer a top banner — it renders inline
+                    in the editor (as the voice-note block) at the shared position, via VoiceNoteBlock. */}
                 {voice.recovery && voice.recovery.noteId === activeNote?.id ? (
                   <div
                     className={notesStyles.inNoteTranscribingCard}
@@ -2180,7 +2189,7 @@ export function NotesWidget() {
                         lastCaretRef.current = i;
                       }}
                       voicePillIndex={voicePillIndex}
-                      voicePill={<RecordingPill variant="inline" />}
+                      voicePill={<VoiceNoteBlock />}
                       onArrowUpAtTop={() => {
                         // ArrowUp from the top of the body moves focus up into the title.
                         const el = titleInputRef.current;

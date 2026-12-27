@@ -144,7 +144,14 @@ function getChannel(): BroadcastChannel | null {
 }
 
 export type VoiceBroadcast =
-  | { type: "state"; noteId: string; title: string | null; duration: number; paused: boolean }
+  | {
+      type: "state";
+      noteId: string;
+      title: string | null;
+      duration: number;
+      paused: boolean;
+      insertIndex: number | null;
+    }
   | { type: "stopped" }
   | { type: "discard"; noteId: string }
   | { type: "finish"; noteId: string };

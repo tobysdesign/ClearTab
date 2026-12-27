@@ -619,22 +619,23 @@ export function QuillEditor({
       if (!q) return;
       const sel = q.getSelection();
       if (!sel || sel.length > 0) return;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const [line, offset] = q.getLine(sel.index) as any;
-      if (!line || offset !== 0) return; // only at the very start of a block
-      if (line.prev?.statics?.blotName !== VOICE_PILL) return; // only guard when the pill is above
+      const pillIdx = findVoicePillIndex(q);
+      // Only act when a backward delete would land on the pill (the char before the caret IS the
+      // pill). Index-based, since getLine() at a position right after a block embed is ambiguous.
+      if (pillIdx < 0 || sel.index - 1 !== pillIdx) return;
       e.preventDefault();
       e.stopPropagation();
-      if (line.length() > 1) return; // non-empty line under the pill: just protect the pill
-      // Caret target = end of the editable line above the pill (skip the non-editable pill).
-      const pillIdx = findVoicePillIndex(q);
+      const lineIsEmpty = q.getText(sel.index, 1) === "\n"; // the line right after the pill
+      // Normal empty-line backspace deletes that block and merges up; mirror that but SKIP the
+      // non-editable pill — land the caret on the editable line above it.
       let caretAbove = -1;
       if (pillIdx > 0) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const [above] = q.getLine(pillIdx - 1) as any;
         if (above) caretAbove = q.getIndex(above) + Math.max(0, above.length() - 1);
       }
-      if (sel.index + 1 < q.getLength()) q.deleteText(sel.index, 1, "user"); // remove this empty block
+      // Remove this empty block (unless it's the document's trailing line, which must stay).
+      if (lineIsEmpty && sel.index + 1 < q.getLength()) q.deleteText(sel.index, 1, "user");
       if (caretAbove >= 0) q.setSelection(caretAbove, 0, "silent");
     };
     editorEl?.addEventListener("keydown", onBackspace, true);

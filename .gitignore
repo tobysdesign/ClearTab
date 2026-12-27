@@ -73,3 +73,6 @@ skills-lock.json
 netflix-design-system-DESIGN.md
 supabase-DESIGN.md
 .vercel
+
+# Chrome extension dev build counter (local only)
+scripts/.ext-build-number

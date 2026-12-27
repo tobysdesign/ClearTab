@@ -189,13 +189,31 @@ function extensionId(publicKeyBase64) {
   return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
 }
 
+// Dev builds get a monotonically-increasing 4th version segment (e.g. 0.1.0.37) so each reload in
+// chrome://extensions shows a new version — easy to confirm Chrome picked up the latest build.
+// The store build keeps the clean pkg.version.
+function nextBuildNumber() {
+  const file = path.join(ROOT, "scripts", ".ext-build-number");
+  let n = 0;
+  try {
+    n = parseInt(fs.readFileSync(file, "utf8").trim(), 10) || 0;
+  } catch {
+    /* first build */
+  }
+  n += 1;
+  fs.writeFileSync(file, `${n}\n`);
+  return n;
+}
+
 function writeManifest() {
   const devKey = zip ? null : fs.readFileSync(DEV_KEY_FILE, "utf8").trim();
+  const version = zip ? pkg.version : `${pkg.version}.${nextBuildNumber()}`;
+  log(`Version ${version}`);
   const manifest = {
     manifest_version: 3,
     name: "ClearTab",
     short_name: "ClearTab",
-    version: pkg.version,
+    version,
     description: "Your notes, tasks, calendar and weather in every new tab.",
     chrome_url_overrides: { newtab: "index.html" },
     // identity: the sign-in window; storage: the sign-in token (this device only)

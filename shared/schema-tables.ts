@@ -223,6 +223,8 @@ export const voiceSessions = pgTable(
     duration: integer("duration").default(0).notNull(),
     paused: boolean("paused").default(false).notNull(),
     command: text("command"),
+    // Block index where the voice note sits, so other tabs render its UI at the same spot.
+    insertIndex: integer("insert_index"),
   },
 ).enableRLS();
 

@@ -35,7 +35,8 @@ export function RemoteRecordingToast({
       type="button"
       className={styles.toast}
       onClick={onView}
-      aria-label="Open the note that is recording in another tab"
+      aria-label="View note"
+      title="View note"
     >
       <span className={styles.toastText}>
         <span className={styles.toastTitle}>Voice note active in another tab</span>
@@ -45,7 +46,7 @@ export function RemoteRecordingToast({
           <span className={styles.toastNote}>{title?.trim() || "Untitled"}</span>
         </span>
       </span>
-      <span className={styles.toastArrow} aria-hidden>
+      <span className={styles.toastArrow} aria-hidden title="View note">
         <ArrowUpRightIcon size={18} />
       </span>
     </button>
