@@ -76,3 +76,4 @@ supabase-DESIGN.md
 
 # Chrome extension dev build counter (local only)
 scripts/.ext-build-number
+generated-images/
