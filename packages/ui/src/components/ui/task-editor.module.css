@@ -57,25 +57,24 @@
     /* Focus is shown by the .taskEditor container's border, not a fill change. */
 }
 
-.taskEditorLoading {
+/* Shown while Quill's chunk loads: mirrors the .ql-editor box and type exactly
+   (no well, no pulse), so swapping in the real editor is invisible. */
+.taskEditorStandIn {
     width: 100%;
     min-height: 120px;
-    padding: 0.5rem 0.75rem;
-    background-color: rgba(255, 255, 255, 0.05);
-    border: none;
-    border-radius: 0.375rem;
-    color: rgba(255, 255, 255, 0.5);
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    max-height: 240px;
+    overflow: hidden;
+    padding: 8px 0;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.42;
+    color: white;
+    white-space: pre-wrap;
+    word-wrap: break-word;
 }
 
-@keyframes pulse {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.5;
-    }
+.taskEditorStandInPlaceholder {
+    color: rgb(86, 86, 86);
 }
 
 /* Mobile adjustments */
@@ -89,7 +88,8 @@
         max-height: none; /* Allow unlimited growth */
     }
 
-    .taskEditorLoading {
+    .taskEditorStandIn {
         min-height: 80px;
+        max-height: none;
     }
 }
