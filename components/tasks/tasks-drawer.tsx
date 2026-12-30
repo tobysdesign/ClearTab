@@ -70,9 +70,10 @@ export function TasksDrawer() {
     wasOpenRef.current = isOpen;
   }, [isOpen]);
 
-  // Cmd/Ctrl+Enter finishes (the editor uses plain Enter for newlines)
+  // Cmd/Ctrl+Enter finishes (the editor uses plain Enter for newlines). For a new
+  // task the form owns ⌘↵ — it adds the draft rather than just closing.
   React.useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isCreatingNew) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
@@ -81,7 +82,7 @@ export function TasksDrawer() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, handleModalClose]);
+  }, [isOpen, isCreatingNew, handleModalClose]);
 
   // Tapping the mobile nav dock closes the task modal (then the dock navigates).
   React.useEffect(() => {

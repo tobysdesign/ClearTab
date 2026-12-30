@@ -4,15 +4,66 @@
 import React, { useEffect, useState, useTransition } from 'react'
 import type { Task } from '@/shared/schema'
 import { useDebounce } from '@/hooks/use-debounce'
-import dynamic from 'next/dynamic'
 import { EMPTY_QUILL_CONTENT, type QuillDelta } from '@/shared/schema'
 
-// Module-level Set to track forms that are creating tasks (survives React StrictMode remounts)
-const creatingForms = new Set<string>();
-// Temp ids ('creating-…') of in-flight creates whose task was closed while still empty. The create's
-// own .then checks THIS (per-create) instead of a single shared flag, so discarding one abandoned
-// empty task never affects a different new task created on the same kept-mounted form.
-const pendingDiscards = new Set<string>();
+// A new task is a DRAFT until the user presses "Add task" (or ⌘↵): nothing is sent to the server
+// and nothing appears in the list before then. Closing the form keeps the draft (here, persisted so
+// it survives a reload) and the next "+ Add task" picks it back up.
+const TASK_DRAFT_KEY = 'cleartab_task_draft_v1';
+
+type TaskDraft = {
+  title: string;
+  content: QuillDelta;
+  isHighPriority: boolean;
+  dueDate: Date | null;
+};
+
+function blankDraft(): TaskDraft {
+  return {
+    title: '',
+    content: JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)),
+    isHighPriority: false,
+    dueDate: null,
+  };
+}
+
+function loadTaskDraft(): TaskDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(TASK_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return {
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      content: parsed.content?.ops ? parsed.content : blankDraft().content,
+      isHighPriority: !!parsed.isHighPriority,
+      dueDate: parsed.dueDate ? new Date(parsed.dueDate) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveTaskDraft(draft: TaskDraft) {
+  try {
+    window.localStorage.setItem(TASK_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage errors — the draft still lives in the (kept-mounted) form
+  }
+}
+
+function clearTaskDraft() {
+  try {
+    window.localStorage.removeItem(TASK_DRAFT_KEY);
+  } catch {}
+}
+
+function quillText(content: QuillDelta | undefined): string {
+  return (content?.ops || [])
+    .map((op: any) => (typeof op.insert === 'string' ? op.insert : ''))
+    .join('')
+    .trim();
+}
 
 // Removed Popover components and formatDateSmart as they're no longer needed
 import { TaskEditor } from '@/components/ui/task-editor'
@@ -102,13 +153,6 @@ async function createTaskAPI(taskData: Omit<Task, 'id' | 'createdAt' | 'updatedA
 // import { StatusDropdown } from '@/components/ui/status-dropdown'
 // import { Select, SelectItem } from '@/components/ui/select'
 
-const EditorComponent = dynamic(
-  () => import('@/components/ui/editor').then(mod => mod.Editor),
-  {
-    ssr: false,
-    loading: () => <p>Loading editor...</p>,
-  },
-)
 
 interface EditTaskFormProps {
   task?: Task | null
@@ -238,85 +282,101 @@ export function EditTaskForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task?.id, initialDescription]) // Only run when task ID or initialDescription changes
 
-  // Create task immediately when form opens for new task
+  // Entering "new task" mode: load the saved draft (or start blank). Nothing is created on the
+  // server here — the task only exists once the user commits it with "Add task" / ⌘↵.
   useEffect(() => {
-    // Use a stable key for new task forms
-    const formKey = 'new-task-form';
+    if (!isCreating || task?.id) return;
 
-    // Only create if this is a new task (no task.id) and we haven't created one yet
-    if (!task?.id && !createdTaskIdRef.current && isCreating && !creatingForms.has(formKey)) {
-      console.log('🆕 Creating initial task immediately');
+    // This form is kept mounted and re-targeted, so taskDataRef may still hold the last task
+    // that was edited — always replace it. Text selected in an editor ("+ Task") seeds a fresh
+    // draft; otherwise pick up whatever the user left in the form last time.
+    const draft: TaskDraft = initialDescription
+      ? { ...blankDraft(), title: getInitialTitle(), content: initialContent }
+      : loadTaskDraft() ?? blankDraft();
 
-      // This form is kept mounted and reused across tasks, and taskDataRef isn't cleared on close —
-      // so a fresh "+ Add task" would otherwise inherit the previously edited task's title/content.
-      // Reset to blank before snapshotting (unless we're seeding from selected editor text).
-      if (!initialDescription) {
-        const blank = {
-          title: '',
-          content: JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)),
-          isCompleted: false,
-          isHighPriority: false,
-          dueDate: null,
-        };
-        taskDataRef.current = JSON.parse(JSON.stringify(blank));
-        form.reset(blank);
-        setLocalTitle('');
-        setCurrentContent(JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)));
-      }
-
-      // Mark this form as creating (survives StrictMode remount)
-      creatingForms.add(formKey);
-      hasInitializedRef.current = true;
-      const tempId = 'creating-' + Date.now();
-      createdTaskIdRef.current = tempId;
-
-      const initialData = {
-        title: taskDataRef.current.title || 'Untitled Task',
-        content: taskDataRef.current.content,
-        isCompleted: taskDataRef.current.isCompleted,
-        isHighPriority: taskDataRef.current.isHighPriority,
-        dueDate: taskDataRef.current.dueDate,
-        order: null,
-      };
-
-      createTaskAPI(initialData)
-        .then((result) => {
-          // Clean up the form key from the Set
-          creatingForms.delete(formKey);
-
-          // This exact task was closed while still empty (its temp id was marked) -- discard the
-          // created result instead of keeping it. Per-create, so it can't affect another new task.
-          if (pendingDiscards.has(tempId)) {
-            pendingDiscards.delete(tempId);
-            createdTaskIdRef.current = null;
-            apiFetch(`/api/tasks?id=${result.id}`, { method: 'DELETE' }).catch(() => {});
-            return;
-          }
-
-          createdTaskIdRef.current = result.id;
-          console.log('✅ Initial task created with ID:', result.id);
-
-          // Notify parent
-          if (onSave) {
-            onSave(result, 'create');
-          }
-
-          // Execute any queued save
-          onSubmit();
-        })
-        .catch((error) => {
-          console.error('Failed to create initial task:', error);
-          // Reset on error so user can try again
-          createdTaskIdRef.current = null;
-          creatingForms.delete(formKey);
-        });
-    }
-    // Re-run when a new-task session begins. This form is kept mounted (stable key, re-targeted per
-    // task), so a `[]` effect would only ever create the FIRST task opened — every new task after
-    // that got no server id and silently failed every save. Depending on isCreating/task?.id lets
-    // it create each new task; the createdTaskIdRef + creatingForms guards still prevent duplicates.
+    const values = { ...draft, isCompleted: false };
+    createdTaskIdRef.current = null;
+    initializedTaskId.current = 'new-task';
+    taskDataRef.current = JSON.parse(JSON.stringify(values));
+    taskDataRef.current.dueDate = draft.dueDate;
+    form.reset(values);
+    setLocalTitle(draft.title);
+    setCurrentContent(JSON.parse(JSON.stringify(draft.content)));
+    if (initialDescription) saveTaskDraft(draft);
+    console.log('📝 EditTaskForm: editing new-task draft', { title: draft.title });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCreating, task?.id]);
+  }, [isCreating, task?.id, initialDescription]);
+
+  // Keep the draft in storage as the user types — never on the server.
+  const persistDraft = React.useCallback(() => {
+    const d = taskDataRef.current;
+    saveTaskDraft({
+      title: d.title || '',
+      content: d.content,
+      isHighPriority: !!d.isHighPriority,
+      dueDate: d.dueDate ?? null,
+    });
+  }, []);
+
+  // Commit the draft: create it on the server, add it to the list, clear the draft, close.
+  // An empty draft just closes (there's nothing to add).
+  const [isAdding, setIsAdding] = useState(false);
+  const isAddingRef = React.useRef(false);
+  const commitNewTask = React.useCallback(async () => {
+    if (isAddingRef.current) return;
+    const d = taskDataRef.current;
+    const title = (d.title || '').trim();
+    const hasContent = !!quillText(d.content);
+    if (!title && !hasContent) {
+      onClose?.();
+      return;
+    }
+
+    isAddingRef.current = true;
+    setIsAdding(true);
+    try {
+      const created = await createTaskAPI({
+        title: title || 'Untitled Task',
+        content: JSON.parse(JSON.stringify(d.content)),
+        isCompleted: false,
+        isHighPriority: !!d.isHighPriority,
+        dueDate: d.dueDate ?? null,
+        order: null,
+      } as any);
+      console.log('✅ EditTaskForm: added task', created.id);
+      clearTaskDraft();
+      const blank = { ...blankDraft(), isCompleted: false };
+      taskDataRef.current = JSON.parse(JSON.stringify(blank));
+      form.reset(blank);
+      setLocalTitle('');
+      setCurrentContent(JSON.parse(JSON.stringify(EMPTY_QUILL_CONTENT)));
+      onSave?.(created, 'create');
+      onClose?.();
+    } catch (error) {
+      console.error('Failed to add task:', error);
+      toast({
+        title: "Couldn't add task",
+        description: 'Your draft is kept — try again.',
+        variant: 'destructive',
+      } as any);
+    } finally {
+      isAddingRef.current = false;
+      setIsAdding(false);
+    }
+  }, [form, onClose, onSave, toast]);
+
+  // ⌘/Ctrl+Enter adds the draft (the drawer handles ⌘↵ for existing tasks).
+  useEffect(() => {
+    if (!isCreating) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        void commitNewTask();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCreating, commitNewTask]);
 
   // Reset the initialized task ref when the component unmounts or task changes
   useEffect(() => {
@@ -326,7 +386,6 @@ export function EditTaskForm({
     }
 
     return () => {
-      const createdId = createdTaskIdRef.current;
       const hadPendingSave = !!backgroundSaveTimeoutRef.current;
 
       initializedTaskId.current = null;
@@ -335,27 +394,6 @@ export function EditTaskForm({
       if (backgroundSaveTimeoutRef.current) {
         clearTimeout(backgroundSaveTimeoutRef.current);
         backgroundSaveTimeoutRef.current = null;
-      }
-
-      // A brand-new task the user never actually filled in shouldn't be saved.
-      const contentText = (taskDataRef.current.content?.ops || [])
-        .map((op: any) => (typeof op.insert === 'string' ? op.insert : ''))
-        .join('')
-        .trim();
-      const isEmptyNew =
-        isCreating && !taskDataRef.current.title?.trim() && !contentText;
-
-      if (isEmptyNew) {
-        if (createdId && !createdId.startsWith('creating-')) {
-          // Already created on the server: delete it and drop it from the list
-          console.log('🗑️ EditTaskForm - Discarding empty new task on close');
-          apiFetch(`/api/tasks?id=${createdId}`, { method: 'DELETE' }).catch(() => {});
-          onSave?.({ id: createdId } as Task, 'delete');
-        } else if (createdId) {
-          // Initial create still in flight: mark THIS create's temp id so its .then discards it.
-          pendingDiscards.add(createdId);
-        }
-        return;
       }
 
       // CRITICAL: Flush any pending changes on unmount
@@ -379,6 +417,12 @@ export function EditTaskForm({
 
 
   const onSubmit = async (values?: TaskFormValues) => {
+    // A new task is a draft: it's never auto-saved to the server, only committed via "Add task".
+    if (isCreating && !task?.id) {
+      persistDraft();
+      return;
+    }
+
     // Capture the target ID for this snapshot immediately
     const targetId = task?.id || createdTaskIdRef.current;
 
@@ -463,6 +507,14 @@ export function EditTaskForm({
     // Clear any existing timeout
     if (backgroundSaveTimeoutRef.current) {
       clearTimeout(backgroundSaveTimeoutRef.current);
+      backgroundSaveTimeoutRef.current = null;
+    }
+
+    // Drafts persist locally right away and never schedule a server save (a pending timer would
+    // otherwise be "flushed" into whichever existing task is opened next).
+    if (isCreating && !task?.id) {
+      persistDraft();
+      return;
     }
 
     // Check if we have a real ID (not temp 'creating-...' ID)
@@ -474,7 +526,7 @@ export function EditTaskForm({
       console.log('🔧 EditTaskForm - Background save triggered');
       onSubmit();
     }, delay);
-  }, [onSubmit, task?.id]);
+  }, [onSubmit, task?.id, isCreating, persistDraft]);
 
   // Define handleFormChange after all dependencies are available
   const handleFormChange = React.useCallback((forceSubmit = false) => {
@@ -643,10 +695,11 @@ export function EditTaskForm({
               <button
                 type="button"
                 className={`${styles.footerBtn} ${styles.primaryBtn}`}
-                onClick={onClose}
+                onClick={() => void commitNewTask()}
+                disabled={isAdding}
               >
                 <AddIcon size={18} />
-                <span>Add task</span>
+                <span>{isAdding ? 'Adding…' : 'Add task'}</span>
                 <kbd className={styles.shortcutHint} aria-hidden="true">⌘↵</kbd>
               </button>
             ) : (
