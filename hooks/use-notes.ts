@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react'
 import type { Note } from '@/shared/schema'
 import type { ActionResponse } from '@/types/actions'
 import { api } from '@/lib/api-client'
+import { publishSync } from '@/lib/live-sync'
 
 async function fetchNotesOnce(): Promise<Note[]> {
   const res = await api.get('/api/notes');
@@ -94,6 +95,9 @@ async function deleteNote(id: string): Promise<{ id: string }> {
   return { id }
 }
 
+const updatedMs = (n?: Partial<Note> | null) =>
+  n?.updatedAt ? new Date(n.updatedAt as unknown as string).getTime() || 0 : 0
+
 function getInitialCachedNotes(): Note[] {
   if (typeof window === 'undefined') return []
   try {
@@ -141,6 +145,7 @@ export function useNotes() {
         // no visual jump. Loaded notes have no _clientKey and key by their real id.
         const withKey = { ...savedNote, _clientKey: newNote.temporaryId ?? savedNote.id } as Note
         setNotes(prev => [withKey, ...prev])
+        publishSync<Note>({ kind: 'notes', op: 'upsert', item: savedNote })
         return withKey
       } catch (error) {
         throw error
@@ -159,6 +164,7 @@ export function useNotes() {
             ? ({ ...savedNote, _clientKey: (note as Note & { _clientKey?: string })._clientKey } as Note)
             : note
         ))
+        publishSync<Note>({ kind: 'notes', op: 'upsert', item: savedNote })
         return savedNote
       } catch (error) {
         throw error
@@ -173,6 +179,7 @@ export function useNotes() {
       await deleteNote(id)
       // Only remove from UI if server deletion succeeded
       setNotes(prev => prev.filter(note => note.id !== id))
+      publishSync({ kind: 'notes', op: 'delete', id })
       return { id }
     }
   }
@@ -197,8 +204,64 @@ export function useNotes() {
     ))
   }, [])
 
+  // Live sync: apply a note saved in another tab (insert or replace, keeping our list key).
+  const applyRemoteNote = useCallback((remote: Note) => {
+    setNotes(prev => {
+      const i = prev.findIndex(n => n.id === remote.id)
+      if (i === -1) return [remote, ...prev]
+      if (updatedMs(prev[i]) > updatedMs(remote)) return prev // we already have a newer version
+      const next = [...prev]
+      next[i] = { ...remote, _clientKey: (prev[i] as Note & { _clientKey?: string })._clientKey } as Note
+      return next
+    })
+  }, [])
+
+  // Live sync: silently fetch the server's list (no loading state, no cache fallback). Returns
+  // null on failure so callers can leave the current list alone.
+  const fetchNotesSilently = useCallback(async (): Promise<Note[] | null> => {
+    try {
+      const data = await fetchNotesOnce()
+      try {
+        window.localStorage.setItem('cleartab_cached_notes_v1', JSON.stringify(data))
+      } catch {}
+      return data
+    } catch {
+      return null
+    }
+  }, [])
+
+  // Live sync: replace the list with the server's, except the notes `keepLocal` returns true
+  // for (the one being edited, ones mid-undo-delete), and keep brand-new local notes the fetch
+  // may have raced past. List keys (_clientKey) are preserved so rows don't remount.
+  const reconcileNotes = useCallback(
+    (server: Note[], opts: { keepLocal?: (id: string) => boolean; exclude?: Set<string> } = {}) => {
+      setNotes(prev => {
+        const prevById = new Map(prev.map(n => [n.id, n]))
+        const serverIds = new Set(server.map(n => n.id))
+        const merged: Note[] = []
+        for (const n of server) {
+          if (opts.exclude?.has(n.id)) continue
+          const local = prevById.get(n.id) as (Note & { _clientKey?: string }) | undefined
+          if (local && (opts.keepLocal?.(n.id) || updatedMs(local) > updatedMs(n))) merged.push(local)
+          else merged.push(local?._clientKey ? ({ ...n, _clientKey: local._clientKey } as Note) : n)
+        }
+        // A note created moments ago may be missing from a fetch that started before it saved.
+        const recent = prev.filter(n => {
+          if (serverIds.has(n.id) || opts.exclude?.has(n.id)) return false
+          const created = n.createdAt ? new Date(n.createdAt as unknown as string).getTime() : 0
+          return Date.now() - created < 15_000
+        })
+        return [...recent, ...merged]
+      })
+    },
+    [],
+  )
+
   return {
     notes,
+    applyRemoteNote,
+    fetchNotesSilently,
+    reconcileNotes,
     isLoadingNotes,
     notesError,
     loadNotes,

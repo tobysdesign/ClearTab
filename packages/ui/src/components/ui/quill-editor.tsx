@@ -129,6 +129,10 @@ interface QuillEditorProps {
   /** Called on ArrowUp from the top editable line (above it only the voice-note UI, or nothing).
    *  Return true to say it was handled (e.g. focus moved to the title) and stop the caret move. */
   onArrowUpAtTop?: () => boolean;
+  /** Content merged in from another tab/device (live sync). Unlike `value`, this is applied even
+   *  while the user is typing — as a minimal change, so the caret and the block being edited stay
+   *  put. Bump `version` to apply a new one. */
+  externalContent?: { version: number; content: any } | null;
 }
 
 export function QuillEditor({
@@ -147,6 +151,7 @@ export function QuillEditor({
   voicePillIndex,
   voicePill,
   onArrowUpAtTop,
+  externalContent,
 }: QuillEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const quillRef = useRef<Quill | null>(null);
@@ -697,6 +702,21 @@ export function QuillEditor({
   }, [placeholder, readOnly, editable]); // ✅ Removed onChange and onBlur from dependencies
 
   // Update content when value changes externally
+  // Live sync: apply merged content as a diff (source "api" → not reported as a user edit, and
+  // Quill shifts the selection for changes before the caret). Declared before the value sync so
+  // that one then finds nothing different.
+  const appliedExternalRef = useRef<number | null>(null);
+  useEffect(() => {
+    const quill = quillRef.current;
+    if (!quill || !externalContent || appliedExternalRef.current === externalContent.version) return;
+    if (pillActiveRef.current) return; // a live recording owns the document
+    appliedExternalRef.current = externalContent.version;
+    const DeltaCtor = Quill.import("delta") as any;
+    const target = new DeltaCtor(externalContent.content?.ops ?? [{ insert: "\n" }]);
+    const change = quill.getContents().diff(target);
+    if (change.ops.length) quill.updateContents(change, "api");
+  }, [externalContent]);
+
   useEffect(() => {
     if (quillRef.current && value !== undefined) {
       let contentToSet;
@@ -731,8 +751,22 @@ export function QuillEditor({
 
         // Never resync while a recording placeholder is live — getContents() always differs
         // from the saved (blot-free) value, so this would delete the pill mid-recording.
-        if (isDifferent && !quillRef.current.hasFocus() && !pillActiveRef.current) {
-          quillRef.current.setContents(contentToSet);
+        // Skip while the user could be typing here. A tab in the background (or a window
+        // without focus) keeps the editor as its activeElement, so hasFocus() alone would
+        // block updates synced from another tab — but nobody is typing in it, so apply them
+        // and keep the caret where it was.
+        const quill = quillRef.current;
+        const pageActive =
+          typeof document === "undefined" ||
+          (document.visibilityState === "visible" && document.hasFocus());
+        const userMayBeTyping = quill.hasFocus() && pageActive;
+        if (isDifferent && !userMayBeTyping && !pillActiveRef.current) {
+          const selection = quill.hasFocus() ? quill.getSelection() : null;
+          quill.setContents(contentToSet);
+          if (selection) {
+            const max = Math.max(0, quill.getLength() - 1);
+            quill.setSelection(Math.min(selection.index, max), 0, "silent");
+          }
         }
       }
     }

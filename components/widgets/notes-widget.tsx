@@ -54,6 +54,8 @@ import { useChatContext } from "@/hooks/use-chat-context";
 import { useIsStacked } from "@/hooks/use-stacked-layout";
 import { usePreferences, PREFERENCES_QUERY_KEY, type Preferences } from "@/hooks/use-preferences";
 import { apiFetch } from "@/lib/api-fetch";
+import { onSync, onResync } from "@/lib/live-sync";
+import { mergeNoteContent } from "@/lib/note-merge";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDemoApi } from "@/lib/demo/mode";
 
@@ -489,6 +491,9 @@ export function NotesWidget() {
     updateNoteOptimistic,
     removeNoteOptimistic,
     insertNoteAtIndex,
+    applyRemoteNote,
+    fetchNotesSilently,
+    reconcileNotes,
   } = useNotes();
   const voice = useVoiceRecording();
   const { toast } = useToast();
@@ -777,9 +782,18 @@ export function NotesWidget() {
             const isStillActive = activeNoteIdRef.current === snapshot.id;
 
             if (isStillActive) {
+              // Same as the update path: keep anything typed while the create was in flight.
+              const cur = activeNoteRef.current;
+              const editedSince =
+                !!cur &&
+                (JSON.stringify(cur.content) !== JSON.stringify(snapshot.content) ||
+                  (cur.title ?? "") !== (snapshot.title ?? ""));
+              const next = editedSince && cur
+                ? { ...savedNote, title: cur.title ?? savedNote.title, content: cur.content as QuillDelta }
+                : savedNote;
               activeNoteIdRef.current = savedNote.id;
-              activeNoteRef.current = savedNote;
-              setActiveNote(savedNote);
+              activeNoteRef.current = next;
+              setActiveNote(next);
               setDisplayTitleSafe(savedNote.title || "");
               lastSavedContent.current = JSON.stringify(parsedContent);
               lastSavedTitle.current = savedNote.title || "";
@@ -806,9 +820,20 @@ export function NotesWidget() {
               const isStillActive = activeNoteIdRef.current === savedNote.id;
 
               if (isStillActive) {
-                setActiveNote(savedNote);
-                activeNoteRef.current = savedNote;
-                setDisplayTitleSafe(savedNote.title || "");
+                // If the user kept typing while this save was in flight, the ref holds newer
+                // content than what was saved — keep it (the pending save will send it) rather
+                // than rolling the note back to the snapshot.
+                const cur = activeNoteRef.current;
+                const editedSince =
+                  !!cur &&
+                  (JSON.stringify(cur.content) !== JSON.stringify(snapshot.content) ||
+                    (cur.title ?? "") !== (snapshot.title ?? ""));
+                const next = editedSince && cur
+                  ? { ...savedNote, title: cur.title, content: cur.content }
+                  : savedNote;
+                setActiveNote(next);
+                activeNoteRef.current = next;
+                setDisplayTitleSafe(next.title || "");
                 lastSavedContent.current = JSON.stringify(parsedContent);
                 lastSavedTitle.current = savedNote.title || "";
               }
@@ -871,6 +896,7 @@ export function NotesWidget() {
 
       if (backgroundSaveTimeoutRef.current) {
         clearTimeout(backgroundSaveTimeoutRef.current);
+        backgroundSaveTimeoutRef.current = null;
       }
 
       saveCurrentNote(restoredDraft)
@@ -893,12 +919,14 @@ export function NotesWidget() {
     // Clear any existing timeout
     if (backgroundSaveTimeoutRef.current) {
       clearTimeout(backgroundSaveTimeoutRef.current);
+      backgroundSaveTimeoutRef.current = null;
     }
 
     // Schedule save ~2s after the last keystroke (debounce rapid typing). Longer so the
     // post-save sidebar re-render/jump doesn't fire during short pauses while you're working.
     // Don't capture snapshot here - capture it when timeout fires to get latest content
     backgroundSaveTimeoutRef.current = setTimeout(() => {
+      backgroundSaveTimeoutRef.current = null; // fired: no longer "pending" (live sync reads this)
       // Create snapshot at save time to get the latest content
       const snapshot = createSaveSnapshot(activeNoteRef.current);
       if (!snapshot) return;
@@ -1010,6 +1038,7 @@ export function NotesWidget() {
     // Save immediately on blur - cancel any pending background save
     if (backgroundSaveTimeoutRef.current) {
       clearTimeout(backgroundSaveTimeoutRef.current);
+      backgroundSaveTimeoutRef.current = null;
     }
     saveCurrentNote().catch((error) => {
       console.error("Failed to save note on title blur:", error);
@@ -1050,6 +1079,136 @@ export function NotesWidget() {
   );
 
   const pendingSelectNoteIdRef = useRef<string | null>(null);
+
+  // ── Live sync with other tabs / windows / devices (lib/live-sync.ts) ──────────────────────
+  // The open note has local edits that aren't saved yet (or are saving right now). Remote
+  // versions never replace those — the user's in-progress text always wins.
+  // Notes with a live recording (here or in another tab) are owned by the recorder.
+  const recordingNoteIdsRef = useRef<(string | null | undefined)[]>([]);
+  recordingNoteIdsRef.current = [
+    voice.isActive ? voice.activeVoiceNoteId : null,
+    voice.remoteRecording?.noteId,
+  ];
+  const isActiveNoteBusy = useCallback(
+    () =>
+      (!!activeNoteRef.current?.id &&
+        recordingNoteIdsRef.current.includes(activeNoteRef.current.id)) ||
+      isUserTypingRef.current ||
+      !!backgroundSaveTimeoutRef.current ||
+      !!ongoingSaveRef.current ||
+      !!draftSaveInProgressRef.current,
+    [],
+  );
+
+  // Bumped to push merged content into the editor even while it has focus (see below).
+  const [externalEditorContent, setExternalEditorContent] = useState<{
+    version: number;
+    content: QuillDelta;
+  } | null>(null);
+
+  // Bring a newer server/other-tab version of the open note in, block by block: blocks this
+  // tab hasn't changed since its last save take the remote version; blocks edited here keep
+  // the local text (lib/note-merge.ts). So other tabs' edits land around whatever you're typing.
+  const applyRemoteToActive = useCallback(
+    (remote: Note) => {
+      const cur = activeNoteRef.current;
+      if (!cur || cur.id !== remote.id) return;
+      // A live recording owns the note; a draft mid-create has no server version yet.
+      if (recordingNoteIdsRef.current.includes(cur.id) || draftSaveInProgressRef.current) return;
+
+      // Ignore versions that aren't newer than the one this tab already has — e.g. a refetch
+      // that started before another tab's save landed must not roll that save back.
+      const ts = (v: unknown) => (v ? new Date(v as string).getTime() || 0 : 0);
+      if (ts(remote.updatedAt) && ts(cur.updatedAt) && ts(remote.updatedAt) <= ts(cur.updatedAt)) return;
+
+      const remoteContent = normalizeNoteContent(remote.content);
+      const remoteJson = JSON.stringify(remoteContent);
+      const remoteTitle = remote.title || "";
+      if (remoteJson === lastSavedContent.current && remoteTitle === lastSavedTitle.current) return;
+
+      let base: QuillDelta = EMPTY_QUILL_CONTENT;
+      try {
+        base = lastSavedContent.current ? JSON.parse(lastSavedContent.current) : EMPTY_QUILL_CONTENT;
+      } catch {}
+      const localContent = (cur.content as QuillDelta) ?? EMPTY_QUILL_CONTENT;
+      const merged = mergeNoteContent(base, localContent, remoteContent) as QuillDelta;
+      const localTitle = cur.title ?? "";
+      const titleEditedHere = localTitle !== lastSavedTitle.current;
+      const title = titleEditedHere ? localTitle : remoteTitle;
+
+      // The remote version is now the common ground for the next merge.
+      lastSavedContent.current = remoteJson;
+      lastSavedTitle.current = remoteTitle;
+
+      const next = { ...cur, ...remote, title, content: merged };
+      activeNoteRef.current = next;
+      setActiveNote(next);
+      setDisplayTitleSafe(title);
+      setExternalEditorContent((prev) => ({ version: (prev?.version ?? 0) + 1, content: merged }));
+      updateNoteOptimistic(cur.id as string, { title, content: merged });
+
+      // Local edits survived the merge: save the combined note so the other side gets them too.
+      if (JSON.stringify(merged) !== remoteJson || titleEditedHere) scheduleBackgroundSave();
+      console.log("🔄 NotesWidget: merged remote update into open note", remote.id);
+    },
+    [setDisplayTitleSafe, updateNoteOptimistic, scheduleBackgroundSave],
+  );
+
+  // Latest values for the long-lived sync subscriptions below (subscribed once).
+  const liveSyncRef = useRef({
+    notes,
+    applyRemoteToActive,
+    handleSelectNote,
+  });
+  liveSyncRef.current = { notes, applyRemoteToActive, handleSelectNote };
+
+  // A note deleted elsewhere that's open here: move to the next note (if this tab isn't mid-edit).
+  const handleRemoteDelete = useCallback(
+    (id: string) => {
+      const wasActive = activeNoteRef.current?.id === id;
+      const remaining = liveSyncRef.current.notes.filter((n) => n.id !== id);
+      removeNoteOptimistic(id);
+      if (wasActive && !isActiveNoteBusy()) {
+        if (remaining[0]) liveSyncRef.current.handleSelectNote(remaining[0]);
+      }
+    },
+    [removeNoteOptimistic, isActiveNoteBusy],
+  );
+
+  // (1) Same-origin tabs: instant.
+  useEffect(() => {
+    return onSync<Note>("notes", (msg) => {
+      if (msg.op === "delete") {
+        if (pendingDeletesRef.current.has(msg.id)) return;
+        handleRemoteDelete(msg.id);
+        return;
+      }
+      const remote = msg.item;
+      if (!remote?.id || pendingDeletesRef.current.has(remote.id)) return;
+      // The open note's row is set from the merge instead (it mirrors local edits).
+      if (activeNoteRef.current?.id !== remote.id) applyRemoteNote(remote);
+      else liveSyncRef.current.applyRemoteToActive(remote);
+    });
+  }, [applyRemoteNote, handleRemoteDelete, isActiveNoteBusy]);
+
+  // (2)+(3) Becoming visible / focused, and a poll while visible: reconcile with the server.
+  useEffect(() => {
+    return onResync(async () => {
+      const server = await fetchNotesSilently();
+      if (!server) return;
+      const activeId = activeNoteRef.current?.id ?? null;
+      const busy = isActiveNoteBusy();
+      reconcileNotes(server, {
+        keepLocal: (id) => id === activeId, // its row follows the merge below
+        exclude: new Set(pendingDeletesRef.current.keys()),
+      });
+      if (activeId && !activeId.startsWith("draft-")) {
+        const remote = server.find((n) => n.id === activeId);
+        if (remote) liveSyncRef.current.applyRemoteToActive(remote);
+        else if (!busy && !pendingDeletesRef.current.has(activeId)) handleRemoteDelete(activeId);
+      }
+    });
+  }, [fetchNotesSilently, reconcileNotes, isActiveNoteBusy, handleRemoteDelete]);
 
   // Listen for select-note events (e.g. from recorder widget "View note" or auto-select on record stop)
   useEffect(() => {
@@ -1161,6 +1320,7 @@ export function NotesWidget() {
         // Cancel background save timeout and save immediately
         if (backgroundSaveTimeoutRef.current) {
           clearTimeout(backgroundSaveTimeoutRef.current);
+          backgroundSaveTimeoutRef.current = null;
         }
         saveCurrentNote().catch((error) => {
           console.error("Failed to save note on beforeunload:", error);
@@ -1598,7 +1758,7 @@ export function NotesWidget() {
       // from the sidebar while recording.
       const draftId = noteId;
       // Cancel the pending debounced save so the draft isn't created twice, then persist it now.
-      if (backgroundSaveTimeoutRef.current) clearTimeout(backgroundSaveTimeoutRef.current);
+      if (backgroundSaveTimeoutRef.current) { clearTimeout(backgroundSaveTimeoutRef.current); backgroundSaveTimeoutRef.current = null; }
       try {
         const saved = await createNote.mutate({
           title: (activeNoteRef.current?.title ?? "").trim(),
@@ -2195,6 +2355,7 @@ export function NotesWidget() {
                       key="stable-notes-editor" // Keep stable to prevent focus loss
                       placeholder="Note contents"
                       value={activeNoteRef.current?.content || activeNote?.content}
+                      externalContent={externalEditorContent}
                       onChange={(content) => {
                         // Just piggyback off Quill's onChange - don't interfere with editing
                         if (!activeNoteRef.current) return;

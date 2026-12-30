@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
 import { toast as sonnerToast } from "sonner";
 import { apiFetch } from "@/lib/api-fetch";
+import { onSync, onResync, publishSync } from "@/lib/live-sync";
 
 interface TasksWidgetProps {
   searchQuery?: string;
@@ -287,6 +288,11 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
         operation,
       });
 
+      // Tell other open tabs (live sync). Incoming changes are applied separately below,
+      // so this never re-broadcasts them.
+      if (operation === "delete") publishSync({ kind: "tasks", op: "delete", id: updatedTask.id });
+      else publishSync<Task>({ kind: "tasks", op: "upsert", item: updatedTask });
+
       setTasks((prev) => {
         switch (operation) {
           case "update":
@@ -294,8 +300,8 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
               task.id === updatedTask.id ? updatedTask : task,
             );
           case "create":
-            // Add new task to the beginning of the list
-            return [updatedTask, ...prev];
+            // Add new task to the beginning of the list (once — a resync may already have it)
+            return [updatedTask, ...prev.filter((t) => t.id !== updatedTask.id)];
           case "delete":
             return prev.filter((task) => task.id !== updatedTask.id);
           default:
@@ -305,6 +311,30 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
     },
     [],
   );
+
+  // Live sync (lib/live-sync.ts): other same-origin tabs' changes arrive instantly; the list
+  // also refetches when this tab becomes visible/focused and every few seconds while visible.
+  useEffect(() => {
+    const ms = (t?: Partial<Task>) => (t?.updatedAt ? new Date(t.updatedAt as unknown as string).getTime() || 0 : 0);
+    return onSync<Task>("tasks", (msg) => {
+      if (msg.op === "delete") {
+        setTasks((prev) => prev.filter((t) => t.id !== msg.id));
+        return;
+      }
+      const remote = msg.item;
+      if (!remote?.id) return;
+      setTasks((prev) => {
+        const i = prev.findIndex((t) => t.id === remote.id);
+        if (i === -1) return [remote, ...prev];
+        if (ms(prev[i]) > ms(remote)) return prev; // already have a newer version
+        const next = [...prev];
+        next[i] = remote;
+        return next;
+      });
+    });
+  }, []);
+
+  useEffect(() => onResync(() => loadTasks()), [loadTasks]);
 
   // Register task update callback with modal
   useEffect(() => {
@@ -334,8 +364,9 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
         console.log("UI updated optimistically");
 
         // Update on server
-        await updateTask(updatedTask);
+        const saved = await updateTask(updatedTask);
         console.log("Server update successful");
+        if (saved?.id) publishSync<Task>({ kind: "tasks", op: "upsert", item: saved });
       } catch (error) {
         console.error("updateTaskLocal error:", error);
         // Rollback to original state immediately
@@ -358,6 +389,7 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
 
       // Only remove from UI if server deletion succeeded
       setTasks((prev) => prev.filter((task) => task.id !== taskId));
+      publishSync({ kind: "tasks", op: "delete", id: taskId });
 
       // Show simple success toast
       sonnerToast.success("Task deleted", {
