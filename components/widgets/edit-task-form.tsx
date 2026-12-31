@@ -70,47 +70,19 @@ import { TaskEditor } from '@/components/ui/task-editor'
 import { PriorityPill } from '@/components/ui/priority-pill'
 import { DueByPill } from '@/components/ui/due-by-pill'
 import { ActionButton } from '@/components/ui/action-button'
-import { AddIcon } from '@/components/icons'
+import { AddIcon, DetailsIcon } from '@/components/icons'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useToast, Tooltip, TooltipTrigger, TooltipContent, TooltipShortcut } from '@cleartab/ui'
 import styles from './edit-task-form.module.css'
 
-/** The checkbox glyph inside the Mark Complete / Incomplete buttons. The check
- *  path draws in (complete) or out (incomplete) on hover via stroke-dashoffset —
- *  direction is set by the parent button class. */
-function CompletionCheckbox() {
-  const d = 'M1 4.7L4.2 7.8L11 1'
-  return (
-    <span className={styles.checkbox}>
-      <svg className={styles.checkmark} viewBox="0 0 12 9" fill="none" aria-hidden="true">
-        {/* Static, faint check — always present so the box never reads fully empty. */}
-        <path
-          className={styles.checkStatic}
-          d={d}
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Animated check — draws in (complete) or out (reopen) on hover. */}
-        <path
-          className={styles.checkAnimated}
-          d={d}
-          pathLength={1}
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  )
-}
 import { apiFetch } from '@/lib/api-fetch'
 import { ackSaved, markFailed, markSaving, recordEdit, startOutbox } from '@/lib/save-outbox'
-import { SaveStatus } from '@/components/ui/save-status'
+import { SaveStatus, useSaveState } from '@/components/ui/save-status'
+import { SyncIcon } from '@/components/ui/sync-icon'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useIsStacked } from '@/hooks/use-stacked-layout'
 // API functions for tasks
 async function updateTaskAPI(task: Partial<Task> & { id: string }): Promise<Task> {
   console.log('updateTaskAPI called with:', task);
@@ -329,8 +301,9 @@ export function EditTaskForm({
     const d = taskDataRef.current;
     const title = (d.title || '').trim();
     const hasContent = !!quillText(d.content);
-    if (!title && !hasContent) {
-      onClose?.();
+    // A task needs a title (the Add task button stays disabled until there is one).
+    if (!title) {
+      if (!hasContent) onClose?.();
       return;
     }
 
@@ -340,7 +313,7 @@ export function EditTaskForm({
       const created = await createTaskAPI({
         title: title || 'Untitled Task',
         content: JSON.parse(JSON.stringify(d.content)),
-        isCompleted: false,
+        isCompleted: !!d.isCompleted,
         isHighPriority: !!d.isHighPriority,
         dueDate: d.dueDate ?? null,
         order: null,
@@ -585,135 +558,172 @@ export function EditTaskForm({
 
   const isCompleted = form.watch('isCompleted');
 
-  // After a click the cursor usually stays on the button, which would instantly replay the hover
-  // preview (showing the OPPOSITE state) right as you toggle — looks like it bounced back. Suppress
-  // the hover preview until the mouse actually leaves and re-enters, so it only previews a fresh hover.
-  const [suppressHoverPreview, setSuppressHoverPreview] = useState(false);
+  const isStacked = useIsStacked();
+  const saveState = useSaveState('task', isCreating ? null : task?.id);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  // The description is tucked behind a "Details" pill until it's wanted: shown when the task
+  // already has one, or once the pill is pressed (Figma Task-Add → Task-Add-Details).
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    setDetailsOpen(false);
+  }, [task?.id, isCreating]);
+  const hasDescription = !!quillText(currentContent);
+  const showDetails = detailsOpen || hasDescription;
+  const focusDetails = React.useCallback(() => {
+    setDetailsOpen(true);
+    // Wait for the editor to mount, then put the caret in it.
+    let tries = 0;
+    const tick = () => {
+      const el = containerRef.current?.querySelector('.ql-editor') as HTMLElement | null;
+      if (el) el.focus();
+      else if (tries++ < 20) setTimeout(tick, 50);
+    };
+    setTimeout(tick, 0);
+  }, []);
+
+  const titleReady = !!localTitle.trim();
 
   return (
-    <div className={styles.formContainer}>
-      {/* X close floats top-right; the title starts at the top beside it (Figma). */}
-      <ActionButton
-        variant="close"
-        onClick={onClose}
-        label="Close"
-        shortcut="esc"
-        className={styles.closeButton}
-      />
-
-      <div className={styles.formContent}>
-        {isLoadingTask ? (
-          <div className={styles.formFields}>
-            <div className={styles.skeletonField}></div>
-            <div className={styles.skeletonEditor}></div>
-          </div>
-        ) : (
-          <form className={styles.formFields}>
-            {/* A soft-wrapping, auto-growing textarea so a long title wraps
-                (several lines) like the Figma rather than scrolling on one line.
-                Enter drops into the description instead of adding a newline. */}
-            <textarea
-              data-note-title
-              ref={(el) => {
-                if (el) {
-                  el.style.height = 'auto';
-                  el.style.height = el.scrollHeight + 'px';
-                }
-              }}
-              rows={1}
-              wrap="soft"
-              value={localTitle}
-              onChange={(e) => {
-                const newTitle = e.target.value;
-                setLocalTitle(newTitle);
-                taskDataRef.current.title = newTitle;
-                form.setValue('title', newTitle, { shouldDirty: false });
-                const el = e.target as HTMLTextAreaElement;
-                el.style.height = 'auto';
-                el.style.height = el.scrollHeight + 'px';
-                handleFormChange(); // Schedule background save
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  const panel = (e.currentTarget as HTMLElement).closest(
-                    `.${styles.formContainer}`,
-                  );
-                  const editor = (panel ?? document).querySelector('.ql-editor') as HTMLElement | null;
-                  editor?.focus();
-                }
-              }}
-              onBlur={() => {
-                // Save immediately on blur
-                if (backgroundSaveTimeoutRef.current) {
-                  clearTimeout(backgroundSaveTimeoutRef.current);
-                }
-                form.setValue('title', localTitle, { shouldDirty: true });
-                onSubmit();
-              }}
-              placeholder="Task title"
-              className={styles.titleInput}
-            />
-
-            <TaskEditor
-              key={`task-editor-${task?.id || 'new'}`}
-              initialContent={currentContent}
-              onChange={handleEditorChange}
-              onBlur={() => {
-                // Save immediately on blur only for existing tasks
-                if (backgroundSaveTimeoutRef.current) {
-                  clearTimeout(backgroundSaveTimeoutRef.current);
-                }
-                // Only save on blur if task exists, otherwise let background save handle it
-                if (task?.id || createdTaskIdRef.current) {
-                  onSubmit();
-                }
-              }}
-              placeholder="Description of task"
-              className={styles.taskEditor}
-            />
-          </form>
-        )}
-      </div>
-
-      {/* Pills row (Priority + Due by), then the footer actions. */}
-      <div className={styles.bottomBar}>
-        <div className={styles.pillsRow}>
-          <PriorityPill
-            active={form.watch('isHighPriority')}
-            onChange={(active) => {
-              taskDataRef.current.isHighPriority = active;
-              form.setValue('isHighPriority', active, { shouldDirty: true });
-              handleFormChange(true);
-            }}
-          />
-          <DueByPill
-            date={form.watch('dueDate') || undefined}
-            onSelect={(date) => {
-              const newDate = date || null;
-              taskDataRef.current.dueDate = newDate;
-              form.setValue('dueDate', newDate, { shouldDirty: true });
-              handleFormChange(true);
-            }}
+    <div
+      ref={containerRef}
+      className={`${styles.formContainer} ${isCreating ? '' : styles.viewing}`.trim()}
+    >
+      {/* Figma TaskUI: completion checkbox in its own column, content beside it. */}
+      <div className={styles.taskRow}>
+        <div className={styles.statusCol}>
+          <Checkbox
+            checked={!!isCompleted}
+            onCheckedChange={(checked) => setCompleted(checked === true)}
+            aria-label={isCompleted ? 'Mark task incomplete' : 'Mark task complete'}
+            className={styles.statusCheckbox}
           />
         </div>
 
-        <div className={styles.footer}>
-          <div className={styles.footerLeft}>
-            {moreMenu}
-            {!isCreating && <SaveStatus kind="task" id={task?.id} />}
-          </div>
-          <div className={styles.footerRight}>
+        <div className={styles.contentCol}>
+          {isLoadingTask ? (
+            <div className={styles.skeletons}>
+              <div className={styles.skeletonField}></div>
+              <div className={styles.skeletonEditor}></div>
+            </div>
+          ) : (
+            <>
+              <div className={styles.titleRow}>
+                {/* Soft-wrapping, auto-growing title. Enter moves into the details. */}
+                <textarea
+                  data-note-title
+                  ref={(el) => {
+                    if (el) {
+                      el.style.height = 'auto';
+                      el.style.height = el.scrollHeight + 'px';
+                    }
+                  }}
+                  rows={1}
+                  wrap="soft"
+                  value={localTitle}
+                  onChange={(e) => {
+                    const newTitle = e.target.value;
+                    setLocalTitle(newTitle);
+                    taskDataRef.current.title = newTitle;
+                    form.setValue('title', newTitle, { shouldDirty: false });
+                    const el = e.target as HTMLTextAreaElement;
+                    el.style.height = 'auto';
+                    el.style.height = el.scrollHeight + 'px';
+                    handleFormChange(); // Schedule background save
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+                      e.preventDefault();
+                      focusDetails();
+                    }
+                  }}
+                  onBlur={() => {
+                    // Save immediately on blur
+                    if (backgroundSaveTimeoutRef.current) {
+                      clearTimeout(backgroundSaveTimeoutRef.current);
+                    }
+                    form.setValue('title', localTitle, { shouldDirty: true });
+                    onSubmit();
+                  }}
+                  placeholder="Task title"
+                  className={styles.titleInput}
+                />
+                <ActionButton variant="close" onClick={onClose} label="Close" shortcut="esc" />
+              </div>
+
+              {showDetails && (
+                <TaskEditor
+                  key={`task-editor-${task?.id || 'new'}`}
+                  initialContent={currentContent}
+                  onChange={handleEditorChange}
+                  onBlur={() => {
+                    if (backgroundSaveTimeoutRef.current) {
+                      clearTimeout(backgroundSaveTimeoutRef.current);
+                    }
+                    if (task?.id || createdTaskIdRef.current) {
+                      onSubmit();
+                    }
+                  }}
+                  placeholder="Task details"
+                  autoHeight
+                  className={styles.taskEditor}
+                />
+              )}
+
+              <div className={styles.pillsRow}>
+                {!showDetails && (
+                  <button type="button" className={styles.detailsPill} onClick={focusDetails}>
+                    <DetailsIcon size={20} />
+                    <span>Details</span>
+                  </button>
+                )}
+                <PriorityPill
+                  active={form.watch('isHighPriority')}
+                  onChange={(active) => {
+                    taskDataRef.current.isHighPriority = active;
+                    form.setValue('isHighPriority', active, { shouldDirty: true });
+                    handleFormChange(true);
+                  }}
+                />
+                <DueByPill
+                  emptyLabel="Due"
+                  date={form.watch('dueDate') || undefined}
+                  onSelect={(date) => {
+                    const newDate = date || null;
+                    taskDataRef.current.dueDate = newDate;
+                    form.setValue('dueDate', newDate, { shouldDirty: true });
+                    handleFormChange(true);
+                  }}
+                />
+              </div>
+            </>
+          )}
+
+          <div className={styles.footer}>
+            {/* Mobile: a permanent helper line that becomes the save status. Desktop: the Done
+                button shows saving itself, so only problems (Couldn't save / Offline) appear here. */}
+            <div className={styles.footerStatus}>
+              {isStacked ? (
+                // A new task is a draft until "Add task", so the auto-save line is for existing tasks.
+                !isCreating && <SaveStatus kind="task" id={task?.id} mode="helper" />
+              ) : (
+                !isCreating &&
+                (saveState === 'error' || saveState === 'offline') && (
+                  <SaveStatus kind="task" id={task?.id} />
+                )
+              )}
+            </div>
+
             {isCreating ? (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className={`${styles.footerBtn} ${styles.primaryBtn}`}
+                    className={styles.addTaskBtn}
                     onClick={() => void commitNewTask()}
-                    disabled={isAdding}
+                    disabled={!titleReady || isAdding}
                   >
-                    <AddIcon size={18} />
+                    <AddIcon size={20} />
                     <span>{isAdding ? 'Adding…' : 'Add task'}</span>
                   </button>
                 </TooltipTrigger>
@@ -722,26 +732,17 @@ export function EditTaskForm({
                 </TooltipContent>
               </Tooltip>
             ) : (
-              // One persistent button so the fill/border transition smoothly
-              // (CSS) and the label crossfades, rather than two buttons swapping.
-              <button
-                type="button"
-                className={`${styles.footerBtn} ${styles.completeToggle} ${
-                  isCompleted
-                    ? `${styles.tertiaryBtn} ${styles.markIncomplete}`
-                    : `${styles.primaryBtn} ${styles.markComplete}`
-                } ${suppressHoverPreview ? styles.suppressHoverPreview : ''}`}
-                onClick={() => {
-                  setCompleted(!isCompleted);
-                  setSuppressHoverPreview(true);
-                }}
-                onMouseLeave={() => setSuppressHoverPreview(false)}
-              >
-                <CompletionCheckbox />
-                <span className={`${styles.toggleLabel} ${isCompleted ? styles.labelDone : ''}`}>
-                  Task Completed
-                </span>
-              </button>
+              <div className={styles.footerActions}>
+                {moreMenu}
+                <ActionButton
+                  tone="primary"
+                  label={saveState === 'saving' ? 'Saving…' : 'Done'}
+                  shortcut="⌘ ↵"
+                  onClick={onClose}
+                >
+                  <SyncIcon state={saveState === 'saving' ? 'syncing' : 'idle'} />
+                </ActionButton>
+              </div>
             )}
           </div>
         </div>

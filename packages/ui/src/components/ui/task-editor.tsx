@@ -36,6 +36,8 @@ interface TaskEditorProps {
   placeholder?: string
   className?: string
   readOnly?: boolean
+  /** Start at one line and grow with the text (no 120px floor) — the task sheet's details. */
+  autoHeight?: boolean
 }
 
 export function TaskEditor({
@@ -44,8 +46,10 @@ export function TaskEditor({
   onBlur,
   placeholder = "Describe the task...",
   className,
-  readOnly = false
+  readOnly = false,
+  autoHeight = false,
 }: TaskEditorProps) {
+  const wrapClass = `${styles.taskEditorWrapper} ${autoHeight ? styles.autoHeight : ''} ${className || ''}`
   // Use a ref to avoid re-renders on every keystroke
   const contentRef = React.useRef(initialContent || EMPTY_QUILL_CONTENT)
 
@@ -75,7 +79,7 @@ export function TaskEditor({
   if (!ready) {
     const text = plainText(initialContent)
     return (
-      <div className={`${styles.taskEditorWrapper} ${className || ''}`}>
+      <div className={wrapClass}>
         <div className={styles.taskEditorStandIn} aria-hidden="true">
           {text ? text : <span className={styles.taskEditorStandInPlaceholder}>{placeholder}</span>}
         </div>
@@ -84,7 +88,7 @@ export function TaskEditor({
   }
 
   return (
-    <div className={`${styles.taskEditorWrapper} ${className || ''}`}>
+    <div className={wrapClass}>
       <QuillEditor
         key={`task-editor-${readOnly ? 'readonly' : 'editable'}`}
         value={contentRef.current}

@@ -22,6 +22,8 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
   label?: string
   /** Keyboard hint shown after the label, e.g. "esc". */
   shortcut?: React.ReactNode
+  /** 'tertiary' (default): dark bordered disc. 'primary': light filled disc (e.g. Done). */
+  tone?: 'tertiary' | 'primary'
 }
 
 const GLYPHS: Record<ActionButtonVariant, React.ReactNode> = {
@@ -40,7 +42,7 @@ const GLYPHS: Record<ActionButtonVariant, React.ReactNode> = {
  */
 export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(
   function ActionButton(
-    { variant = 'more', active = false, label, shortcut, className, children, ...props },
+    { variant = 'more', active = false, label, shortcut, tone = 'tertiary', className, children, ...props },
     ref,
   ) {
     const button = (
@@ -48,7 +50,7 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
         ref={ref}
         type="button"
         aria-label={props['aria-label'] ?? label}
-        className={`${styles.btn} ${active ? styles.pressed : ''} ${className ?? ''}`.trim()}
+        className={`${styles.btn} ${tone === 'primary' ? styles.primary : ''} ${active ? styles.pressed : ''} ${className ?? ''}`.trim()}
         {...props}
       >
         {children ?? GLYPHS[variant]}

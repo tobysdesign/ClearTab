@@ -6,10 +6,14 @@
 
 /* The task modal as a real DockPanel popover (background/border/shadow come from
    DockPanel's own .panel); we only set the width and inner padding. */
+/* Figma TaskUI card: 400 wide, 24 padding, 30 radius, #141416 fill, #454545 border. */
 .taskPopover {
-    width: 440px;
+    width: 400px;
     max-width: calc(100vw - 48px);
-    padding: 20px;
+    padding: 24px;
+    border-radius: 30px;
+    background: #141416;
+    border-color: #454545;
 }
 
 /* Mobile: the task form scrolls inside MobileSheet's body (the sheet supplies the
@@ -18,7 +22,17 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 16px 20px;
+    padding: 24px;
+}
+
+/* Figma mobile task card: hugs its content at the bottom of the screen (the list stays
+   visible above), instead of the full-height sheet. Doubled class beats MobileSheet's
+   own .sheet rule without !important. */
+.taskSheet.taskSheet {
+    top: auto;
+    max-height: calc(100% - 120px - 74px - env(safe-area-inset-bottom, 0px) - 8px);
+    border-radius: 30px;
+    border-color: #454545;
 }
 
 /* Header / title / Esc chip mirror the canonical dock popover (settings drawer,

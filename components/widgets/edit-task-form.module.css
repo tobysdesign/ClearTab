@@ -1,46 +1,67 @@
+/* Figma TaskUI (Tasks Mockups): checkbox column + content column. The card chrome (fill,
+   border, radius, padding) comes from the drawer (DockPanel / MobileSheet). */
 .formContainer {
     position: relative;
     display: flex;
     flex-direction: column;
-    height: 100%;
     min-height: 0;
 }
 
-/* X close floats at the top-right so the title can start at the very top. The
-   button's own chrome comes from ActionButton; this only positions it. */
-.closeButton {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 2;
+.taskRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 0;
 }
 
-.formContent {
+/* Task Status: the 24px checkbox centred on the title's first line (40px row). */
+.statusCol {
+    flex-shrink: 0;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Doubled class: beats the Checkbox's own 18px .root without !important. */
+.statusCheckbox.statusCheckbox {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border-color: #6b6b6b;
+}
+
+.contentCol {
     flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-}
-
-.formFields {
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    height: 100%;
+    gap: 16px;
 }
 
-/* Borderless title (Figma: Inter Display SemiBold 20/1.2, #e2e2e2). It wraps as
-   a soft textarea; the right padding reserves room for the floating X close so
-   every line clears it (the Figma title is ~72% of the content width). */
+/* Viewing / editing an existing task is a touch tighter (Figma Task-View / Task-Edited). */
+.viewing .contentCol {
+    gap: 12px;
+}
+
+.titleRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+/* Title: Inter Display Medium 18/1.2 #e2e2e2; placeholder SemiBold Italic at 50%. */
 .titleInput {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     box-sizing: border-box;
     border: none;
     background: transparent;
-    padding: 7px 88px 0 0;
+    padding: 8px 0 0;
     color: #e2e2e2;
     font-family: "Inter Display", "Inter", system-ui, sans-serif;
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 500;
     line-height: 1.2;
     outline: none;
     resize: none;
@@ -49,29 +70,41 @@
     word-break: break-word;
 }
 
-.titleInput::placeholder {
-    color: #6b6b6b;
-    font-weight: 600;
+.viewing .titleInput {
+    padding-top: 10px;
 }
 
-/* Borderless description editor, fills remaining height. */
+.titleInput::placeholder {
+    color: rgba(196, 196, 196, 0.5);
+    font-weight: 600;
+    font-style: italic;
+}
+
+/* Details: body copy Inter Display 14 #c4c4c4; placeholder Italic 16 at 50%. */
 .taskEditor {
     width: 100%;
-    flex: 1 1 auto;
-    min-height: 120px;
     background: transparent;
     border: none;
     border-radius: 0;
-    overflow-y: auto;
+    color: #c4c4c4;
+    font-size: 14px;
 }
 
-/* Bottom bar: pills row + footer actions, pinned under the scrolling body. */
-.bottomBar {
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding-top: 12px;
+/* Doubled class: beats the shared editor's white .ql-editor rule. */
+.taskEditor.taskEditor :global(.ql-editor) {
+    min-height: 0;
+    max-height: 240px;
+    padding: 0;
+    color: #c4c4c4;
+    font-family: "Inter Display", "Inter", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: normal;
+}
+
+.taskEditor :global(.ql-editor.ql-blank::before) {
+    color: rgba(196, 196, 196, 0.5);
+    font-style: italic;
+    font-size: 16px;
 }
 
 .pillsRow {
@@ -81,164 +114,104 @@
     flex-wrap: wrap;
 }
 
-.footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.footerLeft {
-    display: flex;
-    align-items: center;
+.viewing .pillsRow {
     gap: 10px;
 }
 
-.footerRight {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-}
-
-/* Footer action buttons (Figma: 16px label, 10px radius, 10/12 padding, 6px gap). */
-.footerBtn {
+/* "Details" pill (Figma tertiary button, icon left): reveals the details field. */
+.detailsPill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    background: transparent;
+    gap: 4px;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 6px 16px 6px 12px;
+    border-radius: 24px;
+    border: 1px solid #474747;
+    background: #151515;
+    color: #bababa;
     font-family: "Inter Display", "Inter", system-ui, sans-serif;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
-    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    transition: border-color 0.15s ease, color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
 }
 
-/* Primary (Add task / Mark Complete): light fill, dark text. */
-.primaryBtn {
-    background: #f0f0f0;
-    color: #1a1a1a;
-}
-
-.primaryBtn:hover {
-    background: #ffffff;
-}
-
-/* Tertiary (Mark Incomplete): bordered, muted label that brightens on hover. */
-.tertiaryBtn {
-    border-color: #474747;
-    color: #919191;
-}
-
-.tertiaryBtn:hover {
+.detailsPill:hover,
+.detailsPill:focus-visible {
+    outline: none;
+    border-color: #7b7b7b;
     color: #f4f4f5;
 }
 
-/* Mark Complete / Mark Incomplete: fixed 170px width, content left-aligned. */
-.markComplete,
-.markIncomplete {
-    width: 170px;
-    justify-content: flex-start;
+.detailsPill:active {
+    border-color: #f4f4f5;
 }
 
-/* One persistent element toggles between the two: let the checkbox fill/border
-   ease along with the button's fill/border (from .footerBtn). */
-.completeToggle .checkbox {
-    transition: background 0.2s ease, border-color 0.2s ease;
+/* Footer: divider, actions right-aligned; status (if any) on the left. */
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-/* Label wrapper for the crossfade (clips the small slide). */
-.toggleLabel {
-    display: inline-flex;
-    overflow: hidden;
-    line-height: 1;
+.viewing .footer {
+    padding-top: 12px;
 }
 
-/* Checkbox glyph inside the Mark Complete / Mark Incomplete buttons. Colour
-   follows the button label (currentColor). */
-.checkbox {
+.footerStatus {
+    margin-right: auto;
+    min-width: 0;
+}
+
+.footerActions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+/* Add task (Figma Primary Button, icon left): #cecece, disabled #717171; 40px. */
+.addTaskBtn {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    border: 1px solid currentColor;
-    flex-shrink: 0;
-}
-
-/* Mark Complete's box reads as an empty light checkbox. */
-.markComplete .checkbox {
-    background: #fafafa;
-}
-
-.checkmark {
-    width: 11px;
-    height: 8px;
-    overflow: visible;
-}
-
-/* Two overlaid checks: a faint STATIC one that's always present (so the box never reads
-   fully empty), and an ANIMATED one that draws in/out on hover as a preview. */
-.checkStatic {
-    opacity: 0.22;
-}
-
-.checkAnimated {
-    stroke-dasharray: 1;
-    transition: stroke-dashoffset 0.5s cubic-bezier(0.5, 0, 0.5, 1),
-        opacity 0.5s cubic-bezier(0.5, 0, 0.5, 1);
-}
-
-/* Todo: animated check hidden; draws IN on a fresh hover (preview of completing). */
-.markComplete .checkAnimated {
-    stroke-dashoffset: 1;
-    opacity: 0;
-}
-
-.markComplete:not(.suppressHoverPreview):hover .checkAnimated {
-    stroke-dashoffset: 0;
-    opacity: 1;
-}
-
-/* Done: animated check drawn (checked). The hover preview here is removing the label's
-   strike-through (see .labelDone), not redrawing the tick. */
-.markIncomplete .checkAnimated {
-    stroke-dashoffset: 0;
-    opacity: 1;
-}
-
-/* Done label reads as completed (struck through); a fresh hover removes the strike as a
-   preview of reopening the task. */
-.labelDone {
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-}
-
-.markIncomplete:not(.suppressHoverPreview):hover .labelDone {
-    text-decoration: none;
-}
-
-/* ⌘↵ hint on the Add task button. */
-.shortcutHint {
-    margin-left: 8px;
-    font-family: inherit;
-    font-size: 11px;
+    gap: 4px;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 6px 16px;
+    border-radius: 24px;
+    border: none;
+    background: #cecece;
+    color: #333232;
+    font-family: "Inter Display", "Inter", system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 1;
-    letter-spacing: 0.5px;
-    opacity: 0.55;
+    cursor: pointer;
+    transition: background 0.15s ease;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .checkAnimated {
-        transition: none;
-    }
+.addTaskBtn:hover:not(:disabled) {
+    background: #f0f0f0;
+}
+
+.addTaskBtn:active:not(:disabled) {
+    background: #ffffff;
+}
+
+.addTaskBtn:disabled {
+    background: #717171;
+    cursor: default;
+}
+
+.skeletons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 /* Skeleton loading states */

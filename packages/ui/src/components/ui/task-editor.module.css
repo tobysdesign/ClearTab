@@ -93,3 +93,19 @@
         max-height: none;
     }
 }
+
+/* autoHeight: one line to start, grows with the text (capped, then scrolls). */
+.autoHeight .taskEditorBase,
+.autoHeight .taskEditorBase :global(.ql-editor),
+.autoHeight .taskEditorStandIn {
+    min-height: 0;
+}
+
+.autoHeight .taskEditorBase :global(.ql-editor) {
+    padding: 0;
+    line-height: inherit;
+}
+
+.autoHeight .taskEditorStandIn {
+    padding: 0;
+}

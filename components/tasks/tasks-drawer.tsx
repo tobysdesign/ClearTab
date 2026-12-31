@@ -128,6 +128,7 @@ export function TasksDrawer() {
         isOpen={isOpen}
         onClose={handleModalClose}
         hideHeader
+        className={styles.taskSheet}
         scrimClassName={styles.scrimTint}
       >
         {hasOpened && <div className={styles.taskSheetBody}>{formEl}</div>}
