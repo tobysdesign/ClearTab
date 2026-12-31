@@ -14,15 +14,17 @@
     font-size: 13px;
     font-weight: 500;
     padding: 6px 16px;
-    /* Fully rounded — pill for text buttons, circle for the 34x34 icon buttons. */
+    /* Fully rounded — pill for text buttons, circle for the 40x40 icon buttons. */
     border-radius: 999px;
     outline: none;
     cursor: pointer;
     transition: all 0.15s ease;
-    /* Every button is at least 34x34 (border-box so this is the total size). */
+    /* Default size = Figma's single button height: 40px (border-box, so this is the total).
+       sm (34px) is for dense surfaces — settings pages, some modals/popovers. lg (44px) is for
+       sparing use, e.g. marketing pages; never the default. */
     box-sizing: border-box;
-    min-width: 34px;
-    min-height: 34px;
+    min-width: 40px;
+    min-height: 40px;
 }
 
 /* Hover brightens — border and text lift, with a faint fill. */
@@ -151,7 +153,9 @@
 }
 
 .sizeSm {
-    /* height floors at the base 34px; sm only tightens horizontal padding + type */
+    /* Compact: settings pages, some modals / popovers. */
+    min-width: 34px;
+    min-height: 34px;
     padding: 0 0.75rem;
     font-size: 13px;
 }
@@ -162,9 +166,9 @@
     font-size: 15px;
 }
 
-/* Square icon button, keeps base border-radius */
+/* Square icon button (Figma icon-only: 40x40), keeps base border-radius */
 .iconSize {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
     padding: 0;
 }

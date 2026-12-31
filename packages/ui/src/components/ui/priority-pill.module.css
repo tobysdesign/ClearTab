@@ -1,17 +1,18 @@
-/* Figma SelectToggle / SelectPicker pill base (shared visual language). */
+/* Figma TertToggle (shared visual language with the Due-by SelectPicker). */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  background: #262628;
+  justify-content: center;
+  gap: 4px;
+  background: #151515;
   border: 1px solid #474747;
-  border-radius: 48px;
-  padding: 8px 14px;
+  border-radius: 24px;
+  padding: 9px 15px 9px 13px;
   font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
-  color: #787878;
+  color: #bababa;
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
@@ -32,21 +33,29 @@
   white-space: nowrap;
 }
 
-/* Off + hover: brighter text/icon, border unchanged. */
+/* Off + hover: bright text/icon. */
 .hover {
+  color: #f4f4f5;
+}
+
+/* Off + pressed. */
+.pill:not(.active):not(.remove):active {
+  border-color: #8d8d8d;
   color: #f4f4f5;
 }
 
 /* On (priority set): indigo. */
 .active {
-  gap: 4px;
   border-color: #394f8d;
   color: #466acd;
 }
 
-/* On + hover: red remove affordance. */
+/* On + hover: red remove affordance; pressed brightens the border. */
 .remove {
-  gap: 4px;
   border-color: #9c4747;
   color: #cd6b6b;
+}
+
+.remove:active {
+  border-color: #cd6b6b;
 }

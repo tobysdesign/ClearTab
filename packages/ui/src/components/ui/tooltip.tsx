@@ -51,7 +51,7 @@ const TooltipContent = React.forwardRef<
       {...props}
     >
       {children}
-      <TooltipPrimitive.Arrow className={styles.arrow} width={12} height={6} />
+      <TooltipPrimitive.Arrow className={styles.arrow} width={10} height={5} />
     </TooltipPrimitive.Content>
   </TooltipPrimitive.Portal>
 ))

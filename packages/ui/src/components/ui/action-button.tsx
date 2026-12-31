@@ -1,33 +1,68 @@
 'use client'
 
 import * as React from 'react'
-import { MoreVertIcon, CloseIcon } from '@/components/icons'
+import {
+  MoreVertIcon,
+  CloseIcon,
+  AddIcon,
+  VoiceIcon,
+  ArrowDownIcon,
+} from '@/components/icons'
+import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from './tooltip'
 import styles from './action-button.module.css'
+
+export type ActionButtonVariant = 'more' | 'close' | 'add' | 'voice' | 'done'
 
 interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   /** Which glyph the circular button shows. */
-  variant?: 'more' | 'close'
+  variant?: ActionButtonVariant
   /** Force the pressed/active styling (e.g. while the menu it triggers is open). */
   active?: boolean
+  /** Tooltip label (Figma "Shortcut" tooltip). Also used as the aria-label. */
+  label?: string
+  /** Keyboard hint shown after the label, e.g. "esc". */
+  shortcut?: React.ReactNode
+}
+
+const GLYPHS: Record<ActionButtonVariant, React.ReactNode> = {
+  more: <MoreVertIcon size={18} />,
+  close: <CloseIcon size={20} />,
+  add: <AddIcon size={20} />,
+  voice: <VoiceIcon size={20} />,
+  done: <ArrowDownIcon size={20} />,
 }
 
 /**
- * The circular icon button from Figma (ActionBtn). A 42px bordered disc with
- * Normal / Hover / Pressed states shared by the "⋮ more" and "✕ close" glyphs.
- * Used on its own (close) or as a SimpleDropdown trigger (more) — pass `active`
- * to reflect the open menu as the pressed state.
+ * The circular icon button from Figma (Tertiary Button · icon only): a 40px bordered disc with
+ * Default / Hover / Pressed states, shared by more (⋮), close (✕), add (+), voice (speech to
+ * text) and done (↓). Works as a SimpleDropdown trigger — pass `active` while its menu is open.
+ * Pass `label` (and optionally `shortcut`) for the Figma tooltip.
  */
 export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(
-  function ActionButton({ variant = 'more', active = false, className, ...props }, ref) {
-    return (
+  function ActionButton(
+    { variant = 'more', active = false, label, shortcut, className, children, ...props },
+    ref,
+  ) {
+    const button = (
       <button
         ref={ref}
         type="button"
+        aria-label={props['aria-label'] ?? label}
         className={`${styles.btn} ${active ? styles.pressed : ''} ${className ?? ''}`.trim()}
         {...props}
       >
-        {variant === 'close' ? <CloseIcon size={20} /> : <MoreVertIcon size={16} />}
+        {children ?? GLYPHS[variant]}
       </button>
+    )
+    if (!label) return button
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent side="bottom">
+          {label}
+          {shortcut ? <TooltipShortcut>{shortcut}</TooltipShortcut> : null}
+        </TooltipContent>
+      </Tooltip>
     )
   },
 )

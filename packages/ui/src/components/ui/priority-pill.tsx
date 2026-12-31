@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { AddIcon, LabelImportantIcon, RemoveIcon } from '@/components/icons'
+import { MakePriorityIcon, PriorityIcon, RemoveIcon } from '@/components/icons'
 import styles from './priority-pill.module.css'
 
 interface PriorityPillProps {
@@ -13,24 +13,17 @@ interface PriorityPillProps {
 }
 
 /**
- * The "Priority" toggle pill (Figma SelectToggle). Off shows a muted "+ Priority";
- * hovering brightens it. On shows an indigo "⟩ Priority"; hovering an active pill
- * turns it red with a minus icon to signal that a click removes priority.
+ * The "Priority" toggle pill (Figma TertToggle).
+ *  Off: muted, dotted priority glyph → hover/press: bright, solid outline glyph.
+ *  On:  indigo outline glyph → hover/press: red "−" (a click removes priority).
  */
 export function PriorityPill({ active, onChange, className = '' }: PriorityPillProps) {
   const [hovered, setHovered] = React.useState(false)
 
-  // Hovering an active pill previews the remove (red) state.
   const removing = active && hovered
-  const Icon = removing ? RemoveIcon : active ? LabelImportantIcon : AddIcon
+  const Icon = removing ? RemoveIcon : active || hovered ? PriorityIcon : MakePriorityIcon
 
-  const stateClass = removing
-    ? styles.remove
-    : active
-      ? styles.active
-      : hovered
-        ? styles.hover
-        : ''
+  const stateClass = removing ? styles.remove : active ? styles.active : hovered ? styles.hover : ''
 
   return (
     <button
@@ -41,7 +34,7 @@ export function PriorityPill({ active, onChange, className = '' }: PriorityPillP
       onMouseLeave={() => setHovered(false)}
       onClick={() => onChange(!active)}
     >
-      <Icon size={18} className={styles.icon} />
+      <Icon size={20} className={styles.icon} />
       <span className={styles.label}>Priority</span>
     </button>
   )

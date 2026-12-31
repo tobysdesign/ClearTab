@@ -1,0 +1,116 @@
+/* Figma "Loading / Syncing" → BigAnimation (node 2666:17316), keyframes + easing exported from
+   Figma, scaled from its 138px ring to the 40px button (stroke 1.4, arrow tip at 20,26).
+   One continuous stroke: the stem runs down into the ring, loops it 3½ times and comes back up as
+   the stem. At rest only its first 13px (the stem) shows, so the resting arrow IS the first/last
+   frame. The arrowhead's two halves pivot on the tip: they fold 45° flat onto the stem, and on
+   the way back overshoot ±5° and settle (the spring). */
+.wrap {
+  position: relative;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+
+/* Drawn in the 40×40 ring space of the button, centred on the 20×20 glyph slot. */
+.svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.stroke,
+.half {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.stroke {
+  stroke-dasharray: 0.0264 1;
+  stroke-dashoffset: 0;
+}
+
+/* Each half rotates about the arrow tip (20, 26) in the 40×40 view box. */
+.half {
+  transform-box: view-box;
+  transform-origin: 20px 26px;
+}
+
+.wrap[data-running='true'] .stroke {
+  animation: stroke var(--sync-duration, 5.483s) linear infinite;
+}
+
+.wrap[data-running='true'] .right {
+  animation:
+    headRight var(--sync-duration, 5.483s) linear infinite,
+    headOpacity var(--sync-duration, 5.483s) linear infinite;
+}
+
+.wrap[data-running='true'] .left {
+  animation:
+    headLeft var(--sync-duration, 5.483s) linear infinite,
+    headOpacity var(--sync-duration, 5.483s) linear infinite;
+}
+
+@keyframes stroke {
+  0% { stroke-dasharray: 0.0264 1; stroke-dashoffset: 0; animation-timing-function: linear; }
+  2.7% { stroke-dasharray: 0.0264 1; stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.329, 0, 0.733, 0.561); }
+  9.1% { stroke-dasharray: 0.0663 1; stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.6, 0.549, 1, 1); }
+  10.9% { stroke-dasharray: 0.0904 1; stroke-dashoffset: 0; animation-timing-function: linear; }
+  13.1% { stroke-dasharray: 0.1001 1; stroke-dashoffset: -0.0185; animation-timing-function: linear; }
+  14% { stroke-dasharray: 0.0938 1; stroke-dashoffset: -0.0264; animation-timing-function: cubic-bezier(0, 0, 0.489, 0.667); }
+  20.1% { stroke-dasharray: 0.0247 1; stroke-dashoffset: -0.1581; animation-timing-function: cubic-bezier(0.34, 0.6, 0.685, 1); }
+  23.1% { stroke-dasharray: 0.0107 1; stroke-dashoffset: -0.1825; animation-timing-function: cubic-bezier(0.323, 0, 0.658, 0.356); }
+  24% { stroke-dasharray: 0.0105 1; stroke-dashoffset: -0.1837; animation-timing-function: cubic-bezier(0.459, 0.161, 1, 1); }
+  30.4% { stroke-dasharray: 0.1257 1; stroke-dashoffset: -0.2285; animation-timing-function: cubic-bezier(0.336, 0, 0.756, 0.599); }
+  35% { stroke-dasharray: 0.054 1; stroke-dashoffset: -0.3822; animation-timing-function: cubic-bezier(0.611, 0.571, 1, 1); }
+  35.9% { stroke-dasharray: 0.0076 1; stroke-dashoffset: -0.4362; animation-timing-function: cubic-bezier(0.523, 0, 0.724, 0.565); }
+  38.9% { stroke-dasharray: 0.0284 1; stroke-dashoffset: -0.4414; animation-timing-function: cubic-bezier(0.246, 0.552, 0.533, 1); }
+  41% { stroke-dasharray: 0.0402 1; stroke-dashoffset: -0.4439; animation-timing-function: cubic-bezier(0.519, 0, 0.567, 0.846); }
+  49.5% { stroke-dasharray: 0.0086 1; stroke-dashoffset: -0.6831; animation-timing-function: cubic-bezier(0.304, 0.645, 0.635, 1); }
+  50.8% { stroke-dasharray: 0.0049 1; stroke-dashoffset: -0.6888; animation-timing-function: cubic-bezier(0.428, 0, 0.741, 0.407); }
+  52.6% { stroke-dasharray: 0.0087 1; stroke-dashoffset: -0.6896; animation-timing-function: cubic-bezier(0.323, 0.351, 0.467, 1); }
+  56.5% { stroke-dasharray: 0.0576 1; stroke-dashoffset: -0.6929; animation-timing-function: linear; }
+  65% { stroke-dasharray: 0.1033 1; stroke-dashoffset: -0.844; animation-timing-function: linear; }
+  68.7% { stroke-dasharray: 0.0499 1; stroke-dashoffset: -0.9087; animation-timing-function: cubic-bezier(0.316, 0, 0.683, 0.467); }
+  71.1% { stroke-dasharray: 0.0585 1; stroke-dashoffset: -0.9151; animation-timing-function: cubic-bezier(0.56, 0.462, 1, 1); }
+  72.9% { stroke-dasharray: 0.0656 1; stroke-dashoffset: -0.9249; animation-timing-function: ease-out; }
+  75.1% { stroke-dasharray: 0.0264 1; stroke-dashoffset: -0.9736; animation-timing-function: linear; }
+  83.6% { stroke-dasharray: 0.0264 1; stroke-dashoffset: -0.9736; animation-timing-function: linear; }
+  100% { stroke-dasharray: 0.0264 1; stroke-dashoffset: -0.9736; }
+}
+
+@keyframes headRight {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  3.04% { transform: rotate(-45deg); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  73.56% { transform: rotate(-45deg); animation-timing-function: cubic-bezier(0.42, 0, 0.75, 0.75); }
+  77.51% { transform: rotate(5deg); animation-timing-function: cubic-bezier(0.17, 0.63, 0.48, 1); }
+  81.16% { transform: rotate(-5deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  83.59% { transform: rotate(0deg); animation-timing-function: linear; }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes headLeft {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  3.04% { transform: rotate(45deg); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  73.56% { transform: rotate(45deg); animation-timing-function: cubic-bezier(0.42, 0, 0.75, 0.75); }
+  77.51% { transform: rotate(-5deg); animation-timing-function: cubic-bezier(0.17, 0.63, 0.48, 1); }
+  81.16% { transform: rotate(5deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  83.59% { transform: rotate(0deg); animation-timing-function: linear; }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes headOpacity {
+  0% { opacity: 1; animation-timing-function: linear; }
+  3.04% { opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  6.08% { opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  73.56% { opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  75.08% { opacity: 1; animation-timing-function: linear; }
+  100% { opacity: 1; }
+}

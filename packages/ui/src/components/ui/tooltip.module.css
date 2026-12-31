@@ -3,19 +3,21 @@
      dock panel and the menus on it) while one is open — see
      --z-adaptive-tooltip in app/globals.css. */
   z-index: var(--z-adaptive-tooltip);
+  /* Figma "Shortcut" tooltip: light chip, tight corners, small tail. */
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 10px;
-  background: #fafafa;
-  padding: 6px 12px;
-  font-size: 13px;
+  gap: 4px;
+  border-radius: 2px;
+  background: #dddddd;
+  padding: 6px;
+  font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 1.3;
-  color: #1a1a1a;
+  line-height: 1;
+  color: #000000;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  filter: drop-shadow(1.3px 1.3px 0.65px rgba(0, 0, 0, 0.25));
   transform-origin: var(--radix-tooltip-content-transform-origin);
   /* Same duration + easing as the trigger's `transition: all 0.15s ease` hover. */
   animation: tooltipIn 0.15s ease;
@@ -40,14 +42,15 @@
 }
 
 .arrow {
-  fill: #fafafa;
+  fill: #dddddd;
 }
 
 .shortcut {
   font-family: inherit;
   font-size: 12px;
-  font-weight: 500;
-  color: #71717a;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #6c6c6c;
 }
 
 /* Touch devices: no hover, so tooltips only get in the way (and can stick on tap). */

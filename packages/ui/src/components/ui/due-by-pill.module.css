@@ -1,14 +1,15 @@
-/* Shares the Figma pill base with priority-pill. */
+/* Figma SelectPicker — shares the TertToggle base with priority-pill. */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  background: #262628;
+  justify-content: center;
+  gap: 4px;
+  background: #151515;
   border: 1px solid #474747;
-  border-radius: 48px;
-  padding: 8px 14px;
+  border-radius: 24px;
+  padding: 9px 15px;
   font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   color: #787878;
@@ -33,7 +34,7 @@
   color: #f4f4f5;
 }
 
-/* Popover open. */
+/* Calendar open. */
 .selected {
   border-color: #8d8d8d;
   color: #f4f4f5;
@@ -41,16 +42,68 @@
 
 /* Date set: green. */
 .active {
-  gap: 4px;
   border-color: #246943;
   color: #398d5f;
 }
 
-/* Date set + hover: red remove affordance. */
-.remove {
-  gap: 4px;
-  border-color: #9c4747;
-  color: #cd6b6b;
+/* Date set → hover/tap splits into Edit | ⋮, overlaid on the label pill's slot. */
+.dueWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.hiddenKeepSpace {
+  visibility: hidden;
+}
+
+.split {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+}
+
+.splitEdit,
+.splitMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #151515;
+  border: 1px solid #474747;
+  font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: #f4f4f5;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.splitEdit {
+  flex: 1 1 auto;
+  border-radius: 24px 4px 4px 24px;
+  padding: 0 12px 0 16px;
+}
+
+.splitMore {
+  height: 100%;
+  border-color: #8d8d8d;
+  border-radius: 4px 24px 24px 4px;
+  padding: 0 10px 0 6px;
+}
+
+/* The SimpleDropdown trigger wrapper must stretch so ⋮ fills the pill height. */
+.split > div {
+  display: flex;
+}
+
+.splitEdit:hover,
+.splitEdit:focus-visible,
+.splitOn {
+  outline: none;
+  border-color: #8d8d8d;
 }
 
 /* Calendar popover content wrapper. The Popover itself sets the z-index (above

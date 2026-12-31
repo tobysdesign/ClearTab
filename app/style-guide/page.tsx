@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@cleartab/ui'
+import { ActionButton } from '@/components/ui/action-button'
+import { SyncIcon } from '@/components/ui/sync-icon'
+import { PriorityPill } from '@/components/ui/priority-pill'
+import { DueByPill } from '@/components/ui/due-by-pill'
 import styles from './style-guide.module.css'
 
 type Variant =
@@ -164,6 +168,8 @@ export default function StyleGuidePage() {
         </div>
       </section>
 
+      <ActionButtonsSection />
+
       <section className={styles.section}>
         <h2 className={styles.heading}>Surfaces — the bg a button sits on</h2>
         <p className={styles.note}>
@@ -216,5 +222,32 @@ export default function StyleGuidePage() {
         </div>
       </section>
     </div>
+  )
+}
+
+/** Figma "Action button examples · Tertiary" + "Loading / Syncing" + the toggle pills. */
+function ActionButtonsSection() {
+  const [syncing, setSyncing] = useState(false)
+  const [priority, setPriority] = useState(false)
+  const [due, setDue] = useState<Date | undefined>(undefined)
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>Action buttons, tooltips &amp; sync (Figma)</h2>
+      <div className={styles.row}>
+        <ActionButton variant="add" label="Add note" />
+        <ActionButton variant="close" label="Close" shortcut="esc" />
+        <ActionButton variant="more" label="More actions" />
+        <ActionButton variant="voice" label="Speech to text" />
+        <ActionButton variant="done" label="Done" shortcut="⌘ ↵" />
+        <ActionButton label={syncing ? 'Saving…' : 'Done'} onClick={() => setSyncing((v) => !v)}>
+          <SyncIcon state={syncing ? 'syncing' : 'idle'} />
+        </ActionButton>
+        <span className={styles.label}>← click to toggle the save spinner</span>
+      </div>
+      <div className={styles.row}>
+        <PriorityPill active={priority} onChange={setPriority} />
+        <DueByPill date={due} onSelect={setDue} />
+      </div>
+    </section>
   )
 }
