@@ -26,6 +26,7 @@ import { api } from "@/lib/api-client";
 import { toast as sonnerToast } from "sonner";
 import { apiFetch } from "@/lib/api-fetch";
 import { onSync, onResync, publishSync } from "@/lib/live-sync";
+import { ackSaved, getPendingEntry, markFailed, markSaving, recordEdit, startOutbox } from "@/lib/save-outbox";
 
 interface TasksWidgetProps {
   searchQuery?: string;
@@ -65,7 +66,11 @@ async function readTaskJson(res: Response, action: string): Promise<any> {
 async function fetchTasks(): Promise<Task[]> {
   const res = await api.get("/api/tasks");
   const response = await readTaskJson(res, "Loading tasks");
-  return response?.data || [];
+  // Changes still waiting in the save outbox win over the server copy until they're sent.
+  return (response?.data || []).map((task: Task) => {
+    const pending = getPendingEntry("task", task.id);
+    return pending ? ({ ...task, ...pending.payload } as Task) : task;
+  });
 }
 
 async function updateTask(task: Partial<Task> & { id: string }): Promise<Task> {
@@ -161,6 +166,21 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
   const [isLoading, setIsLoading] = useState(!initialHadTasks.current);
   const [isError, setIsError] = useState(false);
   const [highlightedTaskIds, setHighlightedTaskIds] = useState<Set<string>>(new Set());
+  // Rows changed in another tab / device — flashed briefly so updates don't arrive unannounced.
+  const [remoteFlashIds, setRemoteFlashIds] = useState<Set<string>>(new Set());
+  const flashRemote = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setRemoteFlashIds((prev) => new Set([...prev, ...ids]));
+    setTimeout(() => {
+      setRemoteFlashIds((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+    }, 1700);
+  }, []);
+  const tasksRef = useRef<Task[]>([]);
+  tasksRef.current = tasks;
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
   const [isWidgetHighlighted, setIsWidgetHighlighted] = useState(false);
   const hasLoadedOnceRef = useRef(initialHadTasks.current);
@@ -323,6 +343,7 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
       }
       const remote = msg.item;
       if (!remote?.id) return;
+      flashRemote([remote.id]);
       setTasks((prev) => {
         const i = prev.findIndex((t) => t.id === remote.id);
         if (i === -1) return [remote, ...prev];
@@ -332,9 +353,34 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
         return next;
       });
     });
-  }, []);
+  }, [flashRemote]);
 
-  useEffect(() => onResync(() => loadTasks()), [loadTasks]);
+  useEffect(
+    () =>
+      onResync(async () => {
+        const ms = (t?: Partial<Task>) => (t?.updatedAt ? new Date(t.updatedAt as unknown as string).getTime() || 0 : 0);
+        const before = new Map(tasksRef.current.map((t) => [t.id, ms(t)]));
+        await loadTasks();
+        await new Promise((r) => setTimeout(r, 0)); // let the new list render into tasksRef
+        flashRemote(
+          tasksRef.current.filter((t) => before.has(t.id) && ms(t) > (before.get(t.id) ?? 0)).map((t) => t.id),
+        );
+      }),
+    [loadTasks, flashRemote],
+  );
+  useEffect(() => startOutbox(), []);
+
+  // A retried save from the outbox (lib/save-outbox) landed: show the saved version.
+  useEffect(() => {
+    const onFlushed = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: string; saved?: Task }>).detail;
+      if (detail?.kind !== "task" || !detail.saved?.id) return;
+      const saved = detail.saved;
+      setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
+    };
+    window.addEventListener("cleartab:outbox-flushed", onFlushed as EventListener);
+    return () => window.removeEventListener("cleartab:outbox-flushed", onFlushed as EventListener);
+  }, []);
 
   // Register task update callback with modal
   useEffect(() => {
@@ -349,37 +395,24 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
 
   const updateTaskLocal = useCallback(
     async (updatedTask: Partial<Task> & { id: string }) => {
-      console.log("updateTaskLocal called with:", updatedTask);
+      const { id, ...fields } = updatedTask;
+      const payload = JSON.parse(JSON.stringify(fields));
 
-      // Store original state for rollback
-      const originalTasks = [...tasks];
-
+      // Optimistic, and never lost: the change is kept on this device (save outbox) until the
+      // server confirms it; a failed save is retried automatically instead of rolled back.
+      setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, ...updatedTask } : task)));
+      recordEdit("task", id, payload);
+      markSaving("task", id);
       try {
-        // Optimistically update UI
-        setTasks((prev) =>
-          prev.map((task) =>
-            task.id === updatedTask.id ? { ...task, ...updatedTask } : task,
-          ),
-        );
-        console.log("UI updated optimistically");
-
-        // Update on server
         const saved = await updateTask(updatedTask);
-        console.log("Server update successful");
+        ackSaved("task", id, payload);
         if (saved?.id) publishSync<Task>({ kind: "tasks", op: "upsert", item: saved });
       } catch (error) {
         console.error("updateTaskLocal error:", error);
-        // Rollback to original state immediately
-        setTasks(originalTasks);
-        console.log("Rolled back to original state due to error");
-
-        // Show user-friendly error
-        alert(
-          `Failed to update task: ${error instanceof Error ? error.message : "Unknown error"}`,
-        );
+        markFailed("task", id, error);
       }
     },
-    [tasks],
+    [],
   );
 
   const deleteTaskLocal = useCallback(async (taskId: string) => {
@@ -717,6 +750,7 @@ export function TasksWidget({ searchQuery: _searchQuery }: TasksWidgetProps) {
                               tasksStyles.taskRow,
                               isActive && tasksStyles.taskActive,
                               isNewlyAdded && tasksStyles.taskItemHighlighted,
+                              remoteFlashIds.has(task.id) && tasksStyles.remoteFlash,
                             )}
                           >
                             <div className={tasksStyles.tasksContent}>

@@ -43,6 +43,8 @@ interface NoteListItemProps {
   onDelete: () => void;
   collapsed?: boolean;
   isRecentlyUpdated?: boolean;
+  /** Briefly flash the row: it was just changed in another tab / on another device. */
+  remoteUpdated?: boolean;
   isEditing?: boolean;
   isDeleting?: boolean;
   /** Skip the mount/entrance animation (used by the live draft, which is present from
@@ -66,6 +68,7 @@ export const NoteListItem = React.memo(function NoteListItem({
   onDelete,
   collapsed = false,
   isRecentlyUpdated = false,
+  remoteUpdated = false,
   isEditing = false,
   isDeleting = false,
   suppressEntrance = false,
@@ -267,6 +270,7 @@ export const NoteListItem = React.memo(function NoteListItem({
           styles.expandedItem,
           isSelected && "widget-list-item--active",
           isRecentlyUpdated && styles.itemHighlighted,
+          remoteUpdated && styles.remoteFlash,
           isDeleting && styles.itemDeleting,
         )}
         onClick={handleClick}

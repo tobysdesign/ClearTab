@@ -3,6 +3,7 @@ import type { Note } from '@/shared/schema'
 import type { ActionResponse } from '@/types/actions'
 import { api } from '@/lib/api-client'
 import { publishSync } from '@/lib/live-sync'
+import { discardEntry, getPendingEntry } from '@/lib/save-outbox'
 
 async function fetchNotesOnce(): Promise<Note[]> {
   const res = await api.get('/api/notes');
@@ -13,7 +14,12 @@ async function fetchNotesOnce(): Promise<Note[]> {
   }
   const body: ActionResponse<Note[]> = await res.json();
   if (body.success) {
-    return body.data || [];
+    // Edits still waiting in the save outbox (failed / offline / from a closed tab) win over
+    // the server copy until they're sent — so they never seem to vanish.
+    return (body.data || []).map((note) => {
+      const pending = getPendingEntry('note', note.id)
+      return pending ? ({ ...note, ...pending.payload } as Note) : note
+    });
   }
   console.error("Failed to fetch notes:", body.error);
   throw new Error(body.error || 'Failed to fetch notes');
@@ -179,6 +185,7 @@ export function useNotes() {
       await deleteNote(id)
       // Only remove from UI if server deletion succeeded
       setNotes(prev => prev.filter(note => note.id !== id))
+      discardEntry('note', id) // nothing left to retry for a deleted note
       publishSync({ kind: 'notes', op: 'delete', id })
       return { id }
     }

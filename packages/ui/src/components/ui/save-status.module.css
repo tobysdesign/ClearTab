@@ -1,0 +1,82 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: #787878;
+  white-space: nowrap;
+}
+
+/* Floating chip (desktop editors): appears only while something is happening. */
+.chip {
+  padding: 6px 10px;
+  border-radius: 24px;
+  background: #151515;
+  border: 1px solid #2e2e2e;
+  animation: statusIn 0.2s ease;
+}
+
+/* Permanent helper line (mobile sheets). */
+.helper {
+  padding: 0;
+}
+
+.saving {
+  color: #bababa;
+}
+
+.saved {
+  color: #398d5f;
+}
+
+.error {
+  color: #cd6b6b;
+}
+
+.offline {
+  color: #bababa;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.retry {
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #f4f4f5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+@keyframes statusIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .dot {
+    animation: none;
+  }
+}

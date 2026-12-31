@@ -56,6 +56,16 @@ import { usePreferences, PREFERENCES_QUERY_KEY, type Preferences } from "@/hooks
 import { apiFetch } from "@/lib/api-fetch";
 import { onSync, onResync } from "@/lib/live-sync";
 import { mergeNoteContent } from "@/lib/note-merge";
+import {
+  ackSaved,
+  discardEntry,
+  markFailed,
+  markSaving,
+  recordEdit,
+  renameEntry,
+  startOutbox,
+} from "@/lib/save-outbox";
+import { SaveStatus } from "@/components/ui/save-status";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDemoApi } from "@/lib/demo/mode";
 
@@ -383,6 +393,15 @@ function createSaveSnapshot(
   };
 }
 
+/** The note fields the save outbox tracks — the same shape a save sends, so a confirmed save
+ *  matches its outbox entry exactly. */
+function outboxPayload(note: Partial<Note> | null | undefined) {
+  return {
+    title: note?.title ?? "",
+    content: normalizeNoteContent(note?.content) as unknown as Record<string, unknown>,
+  };
+}
+
 type SavedNoteSnapshot = {
   note: Note;
   index: number;
@@ -548,12 +567,21 @@ export function NotesWidget() {
   const [panelWidth, setPanelWidth] = useState(300);
   const [isSaving, setIsSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<
-    "idle" | "saving" | "saved" | "error"
-  >("idle");
-  const [showSaveStatus, setShowSaveStatus] = useState(false);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [highlightedNoteId, setHighlightedNoteId] = useState<string | null>(null);
+  // Rows changed in another tab / device — flashed briefly so updates don't arrive unannounced.
+  const [remoteFlashIds, setRemoteFlashIds] = useState<Set<string>>(new Set());
+  const flashRemote = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setRemoteFlashIds((prev) => new Set([...prev, ...ids]));
+    setTimeout(() => {
+      setRemoteFlashIds((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+    }, 1700);
+  }, []);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Follow the dashboard preset: collapse the sidebar under Minimal, expand otherwise.
@@ -676,6 +704,50 @@ export function NotesWidget() {
   const backgroundSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const draftSaveInProgressRef = useRef<string | null>(null); // Track draft ID currently being saved
 
+  // Write-ahead: every edit lands in the save outbox (localStorage) before it's sent, so it
+  // survives a failed save, being offline, or the tab closing first. Throttled; flushed
+  // synchronously before a save starts and on unload.
+  const failureToastShownRef = useRef(false);
+  const outboxWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordActiveNoteEditNow = useCallback(() => {
+    if (outboxWriteTimerRef.current) {
+      clearTimeout(outboxWriteTimerRef.current);
+      outboxWriteTimerRef.current = null;
+    }
+    const cur = activeNoteRef.current;
+    if (!cur?.id) return;
+    // An empty draft isn't a note yet (saveCurrentNote won't create it either) — nothing to keep.
+    if (cur.id.startsWith("draft-")) {
+      const empty =
+        !(cur.title ?? "").trim() &&
+        _isEqual(normalizeNoteContent(cur.content), EMPTY_QUILL_CONTENT);
+      if (empty) {
+        discardEntry("note", cur.id);
+        return;
+      }
+    }
+    // Nothing unsaved (it matches the last version the server confirmed): nothing to keep.
+    if (
+      JSON.stringify(normalizeNoteContent(cur.content)) === lastSavedContent.current &&
+      (cur.title ?? "") === (lastSavedTitle.current ?? "")
+    ) {
+      discardEntry("note", cur.id);
+      return;
+    }
+    let baseContent: unknown = null;
+    try {
+      baseContent = lastSavedContent.current ? JSON.parse(lastSavedContent.current) : null;
+    } catch {}
+    recordEdit("note", cur.id, outboxPayload(cur), {
+      value: { title: lastSavedTitle.current ?? "", content: baseContent as Record<string, unknown> },
+      updatedAt: (cur.updatedAt as unknown as string) ?? null,
+    });
+  }, []);
+  const queueActiveNoteEdit = useCallback(() => {
+    if (outboxWriteTimerRef.current) return;
+    outboxWriteTimerRef.current = setTimeout(recordActiveNoteEditNow, 300);
+  }, [recordActiveNoteEditNow]);
+
   // Protected setDisplayTitle that respects typing state. Also never overwrite the title while
   // its input is focused: a background save completing mid-edit must not replace the user's
   // in-progress title with the server's value (e.g. a new draft's default "Untitled Note").
@@ -711,8 +783,6 @@ export function NotesWidget() {
       lastSavedContent.current = JSON.stringify(normalizedContent);
       lastSavedTitle.current = normalizedNote.title || "";
       setIsEditing(false);
-      setShowSaveStatus(false);
-      setSaveStatus("idle");
     },
     [setActiveNote],
   );
@@ -756,6 +826,9 @@ export function NotesWidget() {
       const runSave = async () => {
         const isDraft = snapshot.id?.startsWith("draft-");
         const currentTitle = snapshot.title?.trim() || "Untitled Note";
+        const sentPayload = outboxPayload(snapshot);
+        if (activeNoteRef.current?.id === snapshot.id) recordActiveNoteEditNow();
+        if (snapshot.id) markSaving("note", snapshot.id);
 
         try {
           if (isDraft) {
@@ -776,6 +849,8 @@ export function NotesWidget() {
 
             // Clear the draft save in progress flag
             draftSaveInProgressRef.current = null;
+            ackSaved("note", snapshot.id as string, sentPayload);
+            renameEntry("note", snapshot.id as string, savedNoteRaw.id);
 
             const parsedContent = normalizeNoteContent(savedNoteRaw.content);
             const savedNote = { ...savedNoteRaw, content: parsedContent };
@@ -815,6 +890,7 @@ export function NotesWidget() {
             });
 
             if (savedNoteRaw) {
+              ackSaved("note", snapshot.id as string, sentPayload);
               const parsedContent = normalizeNoteContent(savedNoteRaw.content);
               const savedNote = { ...savedNoteRaw, content: parsedContent };
               const isStillActive = activeNoteIdRef.current === savedNote.id;
@@ -847,13 +923,20 @@ export function NotesWidget() {
             draftSaveInProgressRef.current = null;
           }
           console.error("Failed to save note:", error);
-          toast({
-            title: snapshot.id?.startsWith("draft-")
-              ? "Failed to create note"
-              : "Failed to save note",
-            description: (error as Error).message || "Please try again.",
-            variant: "destructive",
-          });
+          // The edit is safe in the outbox and retried automatically; the status chip shows
+          // "Couldn't save · Retry" / "Offline". Only toast the first failure of a streak.
+          if (snapshot.id) {
+            const firstFailure = !failureToastShownRef.current;
+            markFailed("note", snapshot.id, error);
+            if (firstFailure && navigator.onLine) {
+              failureToastShownRef.current = true;
+              toast({
+                title: "Couldn't save your note",
+                description: "Your changes are kept on this device and will be retried.",
+                variant: "destructive",
+              });
+            }
+          }
           throw error;
         }
       };
@@ -870,8 +953,9 @@ export function NotesWidget() {
       });
 
       await chainedSave;
+      failureToastShownRef.current = false;
     },
-    [createNote, updateNote, setActiveNote, setDisplayTitleSafe, toast],
+    [createNote, updateNote, setActiveNote, setDisplayTitleSafe, toast, recordActiveNoteEditNow],
   );
 
   const handleUndoDelete = useCallback(
@@ -891,8 +975,6 @@ export function NotesWidget() {
       lastSavedContent.current = JSON.stringify(normalizedContent);
       lastSavedTitle.current = restoredDraft.title || "";
       setIsEditing(false);
-      setShowSaveStatus(false);
-      setSaveStatus("idle");
 
       if (backgroundSaveTimeoutRef.current) {
         clearTimeout(backgroundSaveTimeoutRef.current);
@@ -916,6 +998,7 @@ export function NotesWidget() {
   // Background save system - completely decoupled from user input
 
   const scheduleBackgroundSave = useCallback(() => {
+    queueActiveNoteEdit(); // write-ahead to the outbox first
     // Clear any existing timeout
     if (backgroundSaveTimeoutRef.current) {
       clearTimeout(backgroundSaveTimeoutRef.current);
@@ -935,7 +1018,7 @@ export function NotesWidget() {
         console.error("Background save failed:", error);
       });
     }, 2000);
-  }, [saveCurrentNote]);
+  }, [saveCurrentNote, queueActiveNoteEdit]);
 
   // Save note function (must be defined before debouncedSave)
   const saveNote = useCallback(
@@ -1188,14 +1271,49 @@ export function NotesWidget() {
       // The open note's row is set from the merge instead (it mirrors local edits).
       if (activeNoteRef.current?.id !== remote.id) applyRemoteNote(remote);
       else liveSyncRef.current.applyRemoteToActive(remote);
+      flashRemote([remote.id]);
     });
-  }, [applyRemoteNote, handleRemoteDelete, isActiveNoteBusy]);
+  }, [applyRemoteNote, handleRemoteDelete, isActiveNoteBusy, flashRemote]);
+
+  // Save outbox: start retries, apply this tab's own retried saves (BroadcastChannel never
+  // echoes to the sender), and get the latest keystrokes into the outbox before the tab goes.
+  useEffect(() => {
+    startOutbox();
+    const onFlushed = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: string; id: string; saved?: Note }>).detail;
+      if (detail?.kind !== "note" || !detail.saved?.id) return;
+      const saved = detail.saved;
+      if (activeNoteRef.current?.id === saved.id) liveSyncRef.current.applyRemoteToActive(saved);
+      else applyRemoteNote(saved);
+    };
+    const onPageHide = () => recordActiveNoteEditNow();
+    window.addEventListener("cleartab:outbox-flushed", onFlushed as EventListener);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onPageHide);
+    return () => {
+      window.removeEventListener("cleartab:outbox-flushed", onFlushed as EventListener);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onPageHide);
+    };
+  }, [applyRemoteNote, recordActiveNoteEditNow]);
 
   // (2)+(3) Becoming visible / focused, and a poll while visible: reconcile with the server.
   useEffect(() => {
     return onResync(async () => {
       const server = await fetchNotesSilently();
       if (!server) return;
+      const known = new Map(
+        liveSyncRef.current.notes.map((n) => [n.id, n.updatedAt ? new Date(n.updatedAt as unknown as string).getTime() : 0]),
+      );
+      flashRemote(
+        server
+          .filter((n) => {
+            const was = known.get(n.id);
+            const now = n.updatedAt ? new Date(n.updatedAt as unknown as string).getTime() : 0;
+            return was !== undefined && now > was;
+          })
+          .map((n) => n.id),
+      );
       const activeId = activeNoteRef.current?.id ?? null;
       const busy = isActiveNoteBusy();
       reconcileNotes(server, {
@@ -1208,7 +1326,7 @@ export function NotesWidget() {
         else if (!busy && !pendingDeletesRef.current.has(activeId)) handleRemoteDelete(activeId);
       }
     });
-  }, [fetchNotesSilently, reconcileNotes, isActiveNoteBusy, handleRemoteDelete]);
+  }, [fetchNotesSilently, reconcileNotes, isActiveNoteBusy, handleRemoteDelete, flashRemote]);
 
   // Listen for select-note events (e.g. from recorder widget "View note" or auto-select on record stop)
   useEffect(() => {
@@ -2042,6 +2160,7 @@ export function NotesWidget() {
                             (!voice.isActive && voice.remoteRecording?.noteId === note.id)
                           }
                           isRecentlyUpdated={!isDraft && highlightedNoteId === note.id}
+                          remoteUpdated={!isDraft && remoteFlashIds.has(note.id)}
                           isEditing={
                             isDraft ? isDraftActive && isEditing : isActive && isEditing
                           }
@@ -2156,64 +2275,10 @@ export function NotesWidget() {
                   </div>
                 </div>
               </div>
-              {/* Save Status Indicator - Slides up from bottom */}
-              {showSaveStatus && saveStatus !== "idle" && (
-                <div
-                  className={cn(
-                    notesStyles.saveStatus,
-                    notesStyles.saveStatusVisible,
-                  )}
-                >
-                  {saveStatus === "saving" && (
-                    <div
-                      className={cn(
-                        notesStyles.saveStatusContent,
-                        notesStyles.saveStatusSaving,
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          notesStyles.saveStatusIndicator,
-                          notesStyles.saveStatusIndicatorSaving,
-                        )}
-                      ></div>
-                      Saving...
-                    </div>
-                  )}
-                  {saveStatus === "saved" && (
-                    <div
-                      className={cn(
-                        notesStyles.saveStatusContent,
-                        notesStyles.saveStatusSaved,
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          notesStyles.saveStatusIndicator,
-                          notesStyles.saveStatusIndicatorSaved,
-                        )}
-                      ></div>
-                      Saved
-                    </div>
-                  )}
-                  {saveStatus === "error" && (
-                    <div
-                      className={cn(
-                        notesStyles.saveStatusContent,
-                        notesStyles.saveStatusError,
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          notesStyles.saveStatusIndicator,
-                          notesStyles.saveStatusIndicatorError,
-                        )}
-                      ></div>
-                      Error
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Save status: Saving… → Saved ✓, or Couldn't save · Retry / Offline (lib/save-outbox) */}
+              <div className={notesStyles.saveStatus}>
+                <SaveStatus kind="note" id={activeNote?.id} />
+              </div>
 
               {/* Content Editor - Scrollable - Tab Index 2 */}
               <div

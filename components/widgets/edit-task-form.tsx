@@ -74,7 +74,7 @@ import { AddIcon } from '@/components/icons'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useToast, Tooltip, TooltipTrigger, TooltipContent } from '@cleartab/ui'
+import { useToast, Tooltip, TooltipTrigger, TooltipContent, TooltipShortcut } from '@cleartab/ui'
 import styles from './edit-task-form.module.css'
 
 /** The checkbox glyph inside the Mark Complete / Incomplete buttons. The check
@@ -109,6 +109,8 @@ function CompletionCheckbox() {
   )
 }
 import { apiFetch } from '@/lib/api-fetch'
+import { ackSaved, markFailed, markSaving, recordEdit, startOutbox } from '@/lib/save-outbox'
+import { SaveStatus } from '@/components/ui/save-status'
 // API functions for tasks
 async function updateTaskAPI(task: Partial<Task> & { id: string }): Promise<Task> {
   console.log('updateTaskAPI called with:', task);
@@ -365,6 +367,10 @@ export function EditTaskForm({
     }
   }, [form, onClose, onSave, toast]);
 
+  useEffect(() => {
+    startOutbox();
+  }, []);
+
   // ⌘/Ctrl+Enter adds the draft (the drawer handles ⌘↵ for existing tasks).
   useEffect(() => {
     if (!isCreating) return;
@@ -454,6 +460,12 @@ export function EditTaskForm({
         return;
       }
 
+      // Write-ahead + status: the edit is kept on this device until the server confirms it.
+      const { id: _omit, ...sentPayload } = { ...snapshot, id: idToUpdate };
+      const payloadForOutbox = JSON.parse(JSON.stringify(sentPayload));
+      recordEdit('task', idToUpdate, payloadForOutbox);
+      markSaving('task', idToUpdate);
+
       isSavingRef.current = true;
       try {
         let result;
@@ -470,6 +482,7 @@ export function EditTaskForm({
         }
 
         console.log('Save successful:', result.id);
+        ackSaved('task', idToUpdate, payloadForOutbox);
 
         // Update tracking ref with the saved state to prevent unnecessary re-saves if needed
         // (though we usually want to trust the server result)
@@ -481,6 +494,7 @@ export function EditTaskForm({
         setLastSaveResult({ data: { success: true, data: result } });
       } catch (error) {
         console.error('Failed to save task:', error);
+        markFailed('task', idToUpdate, error); // retried automatically (lib/save-outbox)
         setLastSaveResult({ data: { success: false, error: (error as Error).message } });
       } finally {
         isSavingRef.current = false;
@@ -579,17 +593,13 @@ export function EditTaskForm({
   return (
     <div className={styles.formContainer}>
       {/* X close floats top-right; the title starts at the top beside it (Figma). */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <ActionButton
-            variant="close"
-            onClick={onClose}
-            aria-label="Close"
-            className={styles.closeButton}
-          />
-        </TooltipTrigger>
-        <TooltipContent>Close</TooltipContent>
-      </Tooltip>
+      <ActionButton
+        variant="close"
+        onClick={onClose}
+        label="Close"
+        shortcut="esc"
+        className={styles.closeButton}
+      />
 
       <div className={styles.formContent}>
         {isLoadingTask ? (
@@ -689,19 +699,28 @@ export function EditTaskForm({
         </div>
 
         <div className={styles.footer}>
-          <div className={styles.footerLeft}>{moreMenu}</div>
+          <div className={styles.footerLeft}>
+            {moreMenu}
+            {!isCreating && <SaveStatus kind="task" id={task?.id} />}
+          </div>
           <div className={styles.footerRight}>
             {isCreating ? (
-              <button
-                type="button"
-                className={`${styles.footerBtn} ${styles.primaryBtn}`}
-                onClick={() => void commitNewTask()}
-                disabled={isAdding}
-              >
-                <AddIcon size={18} />
-                <span>{isAdding ? 'Adding…' : 'Add task'}</span>
-                <kbd className={styles.shortcutHint} aria-hidden="true">⌘↵</kbd>
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className={`${styles.footerBtn} ${styles.primaryBtn}`}
+                    onClick={() => void commitNewTask()}
+                    disabled={isAdding}
+                  >
+                    <AddIcon size={18} />
+                    <span>{isAdding ? 'Adding…' : 'Add task'}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <TooltipShortcut>⌘ ↵</TooltipShortcut>
+                </TooltipContent>
+              </Tooltip>
             ) : (
               // One persistent button so the fill/border transition smoothly
               // (CSS) and the label crossfades, rather than two buttons swapping.
