@@ -6,6 +6,8 @@ import { ActionButton } from '@/components/ui/action-button'
 import { SyncIcon } from '@/components/ui/sync-icon'
 import { PriorityPill } from '@/components/ui/priority-pill'
 import { DueByPill } from '@/components/ui/due-by-pill'
+import { SaveIndicator, SaveStatus } from '@/components/ui/save-status'
+import type { SaveState } from '@/lib/save-outbox'
 import styles from './style-guide.module.css'
 
 type Variant =
@@ -175,6 +177,8 @@ export default function StyleGuidePage() {
 
       <ActionButtonsSection />
 
+      <SaveStatusSection />
+
       <section className={styles.section}>
         <h2 className={styles.heading}>Surfaces — the bg a button sits on</h2>
         <p className={styles.note}>
@@ -231,8 +235,34 @@ export default function StyleGuidePage() {
 }
 
 /** Figma "Action button examples · Tertiary" + "Loading / Syncing" + the toggle pills. */
-function ActionButtonsSection() {
+// One loop at Figma's pace per tone (must match sync-icon.module.css).
+const SYNC_LOOP_MS = { tertiary: 5483, primary: 4400 } as const
+const SYNC_PAUSE_MS = 5000
+
+/** Plays one full save loop, pauses 5s, repeats. Syncing is held until just before the loop's
+ *  end, so it plays at design pace (no finish speed-up) and lands on the arrow. */
+function LoopingSyncButton({ tone }: { tone: 'tertiary' | 'primary' }) {
   const [syncing, setSyncing] = useState(false)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    const play = () => {
+      setSyncing(true)
+      timer = setTimeout(() => {
+        setSyncing(false)
+        timer = setTimeout(play, SYNC_PAUSE_MS + 400)
+      }, SYNC_LOOP_MS[tone] - 400)
+    }
+    timer = setTimeout(play, 600)
+    return () => clearTimeout(timer)
+  }, [tone])
+  return (
+    <ActionButton tone={tone} label={syncing ? 'Saving…' : 'Done'}>
+      <SyncIcon tone={tone} state={syncing ? 'syncing' : 'idle'} />
+    </ActionButton>
+  )
+}
+
+function ActionButtonsSection() {
   const [priority, setPriority] = useState(false)
   const [due, setDue] = useState<Date | undefined>(undefined)
   return (
@@ -244,14 +274,70 @@ function ActionButtonsSection() {
         <ActionButton variant="more" label="More actions" />
         <ActionButton variant="voice" label="Speech to text" />
         <ActionButton variant="done" label="Done" shortcut="⌘ ↵" />
-        <ActionButton label={syncing ? 'Saving…' : 'Done'} onClick={() => setSyncing((v) => !v)}>
-          <SyncIcon state={syncing ? 'syncing' : 'idle'} />
-        </ActionButton>
-        <span className={styles.label}>← click to toggle the save spinner</span>
+        <LoopingSyncButton tone="tertiary" />
+        <LoopingSyncButton tone="primary" />
+        <span className={styles.label}>← save sync: one loop, 5s pause, repeat (dark + light Done)</span>
       </div>
       <div className={styles.row}>
         <PriorityPill active={priority} onChange={setPriority} />
         <DueByPill date={due} onSelect={setDue} />
+      </div>
+    </section>
+  )
+}
+
+/** A save cycle on repeat: idle → saving → saved → idle, then a 5s pause (like a real autosave). */
+function useLoopingSaveState(): SaveState {
+  const [state, setState] = useState<SaveState>('idle')
+  useEffect(() => {
+    const steps: [SaveState, number][] = [
+      ['saving', 1800],
+      ['saved', 2000],
+      ['idle', SYNC_PAUSE_MS],
+    ]
+    let i = 0
+    let timer: ReturnType<typeof setTimeout>
+    const next = () => {
+      const [s, ms] = steps[i % steps.length]
+      setState(s)
+      i += 1
+      timer = setTimeout(next, ms)
+    }
+    timer = setTimeout(next, 600)
+    return () => clearTimeout(timer)
+  }, [])
+  return state
+}
+
+const DEMO_DATES = { created: '30 Dec 2026, 2:05', modified: '1 Jan 2027, 9:41' }
+const ALL_STATES: SaveState[] = ['idle', 'saving', 'saved', 'error', 'offline']
+
+/** The save indicator (note header dot), status chip and mobile helper line — every state. */
+function SaveStatusSection() {
+  const looping = useLoopingSaveState()
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>Save status</h2>
+      <p className={styles.note}>
+        Live: a save cycle on repeat (saving → saved → 5s pause). Hover a dot for its details.
+      </p>
+      <div className={styles.row}>
+        <SaveIndicator kind="note" id="demo" previewState={looping} {...DEMO_DATES} />
+        <SaveStatus kind="note" id="demo" previewState={looping} />
+        <SaveStatus kind="task" id="demo" mode="helper" previewState={looping} />
+        <span className={styles.label}>← dot · chip · mobile helper ({looping})</span>
+      </div>
+      <div className={styles.row}>
+        {ALL_STATES.map((st) => (
+          <span key={st} className={styles.label}>
+            <SaveIndicator kind="note" id="demo" previewState={st} {...DEMO_DATES} /> {st}
+          </span>
+        ))}
+      </div>
+      <div className={styles.row}>
+        {ALL_STATES.filter((st) => st !== 'idle').map((st) => (
+          <SaveStatus key={st} kind="note" id="demo" previewState={st} />
+        ))}
       </div>
     </section>
   )

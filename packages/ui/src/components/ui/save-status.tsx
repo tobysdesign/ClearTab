@@ -23,6 +23,8 @@ interface SaveStatusProps {
   mode?: 'chip' | 'helper'
   /** Only render for problems (Couldn't save / Offline) — pair with a quiet <SaveIndicator>. */
   problemsOnly?: boolean
+  /** Style-guide / preview only: show this state instead of the live one. */
+  previewState?: SaveState
   className?: string
 }
 
@@ -46,8 +48,16 @@ const COPY: Record<Exclude<SaveState, 'idle'>, string> = {
  * "Saving… → Saved ✓" — and, honestly, "Couldn't save · Retry" / "Offline". Once it says Saved,
  * the change is on the server: other tabs, the extension and other devices will show it.
  */
-export function SaveStatus({ kind, id, mode = 'chip', problemsOnly = false, className = '' }: SaveStatusProps) {
-  const state = useSaveState(kind, id)
+export function SaveStatus({
+  kind,
+  id,
+  mode = 'chip',
+  problemsOnly = false,
+  previewState,
+  className = '',
+}: SaveStatusProps) {
+  const live = useSaveState(kind, id)
+  const state = previewState ?? live
   if (problemsOnly && state !== 'error' && state !== 'offline') return null
 
   if (state === 'idle') {
@@ -95,6 +105,8 @@ interface SaveIndicatorProps {
   /** Pre-formatted dates for the hover details. */
   created?: string | null
   modified?: string | null
+  /** Style-guide / preview only: show this state instead of the live one. */
+  previewState?: SaveState
   className?: string
 }
 
@@ -104,9 +116,17 @@ interface SaveIndicatorProps {
  * Problems (Couldn't save / Offline) are louder: the dot turns into a ring and the tooltip says
  * so (pair with <SaveStatus> to show the Retry affordance).
  */
-export function SaveIndicator({ kind, id, created, modified, className = '' }: SaveIndicatorProps) {
-  const state = useSaveState(kind, id)
-  const savedAt = getLastSavedAt(kind, id)
+export function SaveIndicator({
+  kind,
+  id,
+  created,
+  modified,
+  previewState,
+  className = '',
+}: SaveIndicatorProps) {
+  const live = useSaveState(kind, id)
+  const state = previewState ?? live
+  const savedAt = previewState === 'saved' ? Date.now() : getLastSavedAt(kind, id)
   // Re-render the relative "saved … ago" while the tooltip could be open.
   const [, tick] = React.useReducer((n: number) => n + 1, 0)
 
