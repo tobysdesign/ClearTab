@@ -50,7 +50,7 @@
     gap: 12px;
 }
 
-/* Title: Inter Display Medium 18/1.2 #e2e2e2; placeholder SemiBold Italic at 50%. */
+/* Title: Inter Display Medium 20/24 #e2e2e2; placeholder SemiBold Italic at 50%. */
 .titleInput {
     flex: 1 1 auto;
     min-width: 0;
@@ -59,13 +59,14 @@
     background: transparent;
     /* Figma's "Padder": centre the title's FIRST line on the 40px row (checkbox column, close
        button); longer titles wrap downward from there. One rule for every state, derived from
-       the line height rather than hand-tuned 8px / 10px. */
+       the line height: (40 − 24) / 2 = 8px. */
     padding: calc((40px - 1lh) / 2) 0 0;
     color: #e2e2e2;
     font-family: "Inter Display", "Inter", system-ui, sans-serif;
-    font-size: 18px;
+    /* Title type: 20px on a 24px line (so the first-line padding below resolves to 8px). */
+    font-size: 20px;
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 24px;
     outline: none;
     resize: none;
     overflow: hidden;
