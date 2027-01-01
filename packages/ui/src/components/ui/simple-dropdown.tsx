@@ -5,6 +5,11 @@ import { createPortal } from 'react-dom'
 import { cn } from '../../lib/utils'
 import styles from './simple-dropdown.module.css'
 
+// Tail size (matches the tooltip arrow: 10 × 5) and how far it keeps from the menu's corners.
+const TAIL_W = 10
+const TAIL_H = 5
+const TAIL_INSET = 16
+
 // Context to allow items to close the dropdown
 const DropdownContext = createContext<{ close: () => void } | null>(null)
 
@@ -31,6 +36,9 @@ export function SimpleDropdown({
   // The menu is portalled to <body> (position: fixed) so it isn't clipped by any
   // overflow:hidden ancestor; position is measured from the trigger.
   const [pos, setPos] = useState<React.CSSProperties>({})
+  // Tail (same shape as the tooltip arrow) points at the trigger's centre; x is measured once the
+  // menu has laid out, relative to the menu's left edge.
+  const [tailX, setTailX] = useState<number | null>(null)
 
   const close = useCallback(() => setIsOpen(false), [])
 
@@ -39,8 +47,9 @@ export function SimpleDropdown({
     if (!el) return
     const r = el.getBoundingClientRect()
     const s: React.CSSProperties = {}
-    if (direction === 'up') s.bottom = Math.round(window.innerHeight - r.top + 4)
-    else s.top = Math.round(r.bottom + 4)
+    // TAIL_H of the gap is the tail, so its tip sits where the menu edge used to (4px off).
+    if (direction === 'up') s.bottom = Math.round(window.innerHeight - r.top + 4 + TAIL_H)
+    else s.top = Math.round(r.bottom + 4 + TAIL_H)
     if (align === 'left') s.left = Math.round(r.left)
     else if (align === 'center') s.left = Math.round(r.left + r.width / 2)
     else s.right = Math.round(window.innerWidth - r.right)
@@ -50,6 +59,30 @@ export function SimpleDropdown({
   useLayoutEffect(() => {
     if (isOpen) place()
   }, [isOpen, place])
+
+  // Once positioned, aim the tail at the trigger's centre (clamped clear of the rounded corners).
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setTailX(null)
+      return
+    }
+    const t = triggerRef.current?.getBoundingClientRect()
+    const m = menuRef.current?.getBoundingClientRect()
+    if (!t || !m) return
+    const x = t.left + t.width / 2 - m.left
+    // A narrow trigger near the menu's edge would push the tail into the rounded corner: shift the
+    // menu over instead, so the tail always points exactly at the trigger's centre.
+    const shift = x < TAIL_INSET ? x - TAIL_INSET : x > m.width - TAIL_INSET ? x - (m.width - TAIL_INSET) : 0
+    if (Math.abs(shift) >= 1) {
+      setPos((p) => ({
+        ...p,
+        ...(typeof p.left === 'number' ? { left: p.left + shift } : null),
+        ...(typeof p.right === 'number' ? { right: p.right - shift } : null),
+      }))
+      return // re-measured on the next pass
+    }
+    setTailX(x)
+  }, [isOpen, pos])
 
   // Close on outside click; reposition on scroll/resize
   useEffect(() => {
@@ -87,7 +120,7 @@ export function SimpleDropdown({
         createPortal(
           <div
             ref={menuRef}
-            style={{ position: 'fixed', ...pos }}
+            style={{ position: 'fixed', ...pos, ...(tailX !== null ? { ['--tail-x' as string]: `${tailX}px` } : null) }}
             className={cn(
               styles.dropdownContent,
               styles.portaled,
@@ -96,6 +129,20 @@ export function SimpleDropdown({
             )}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Tail — the tooltip's arrow shape (Radix Arrow polygon), pointing at the trigger. */}
+            {tailX !== null && (
+              <svg
+                className={cn(styles.tail, direction === 'up' ? styles.tailBottom : styles.tailTop)}
+                width={TAIL_W}
+                height={TAIL_H}
+                viewBox="0 0 30 10"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <polygon className={styles.tailFill} points="0,0 30,0 15,10" />
+                <polyline className={styles.tailEdge} points="0,0 15,10 30,0" />
+              </svg>
+            )}
             {children}
           </div>,
           document.body

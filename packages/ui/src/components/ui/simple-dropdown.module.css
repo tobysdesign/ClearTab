@@ -116,3 +116,36 @@
     /* visual */
     background-color: rgba(255, 255, 255, 0.1);
 }
+
+/* Tail: the tooltip's arrow shape, in the menu's fill + border, pointing at the trigger.
+   The polygon points down; .tailTop flips it to point up (menu below its trigger). */
+.tail {
+    position: absolute;
+    left: var(--tail-x, 50%);
+    transform: translateX(-50%);
+    overflow: visible;
+    pointer-events: none;
+}
+
+.tailTop {
+    /* Sits on the top edge, overlapping the 1px border so the border doesn't cut across it. */
+    bottom: 100%;
+    margin-bottom: -1px;
+    transform: translateX(-50%) rotate(180deg);
+}
+
+.tailBottom {
+    top: 100%;
+    margin-top: -1px;
+}
+
+.tailFill {
+    fill: rgb(35, 35, 35);
+}
+
+.tailEdge {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
