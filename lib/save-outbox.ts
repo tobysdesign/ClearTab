@@ -272,6 +272,8 @@ async function createDraftNote(entry: OutboxEntry): Promise<Record<string, unkno
     body: JSON.stringify({
       title: (entry.payload.title as string)?.trim() || 'Untitled Note',
       content: entry.payload.content,
+      // Same draft id as the editor's own create → the server returns one note, never two.
+      temporaryId: entry.id,
     }),
   });
   if (!res.ok) throw new Error(`Creating note failed (${res.status})`);

@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, sql } from 'drizzle-orm';
 import { getApiSession } from "@/lib/auth/api-session";
 import { dbMinimal } from '@/lib/db-minimal';
 import { notes } from '@/shared/schema-tables';
+import { createHash } from 'node:crypto';
+
+/**
+ * A stable note id for a client draft: the same (user, draft key) always maps to the same UUID.
+ * Creating a note is otherwise not idempotent — a retry after a request that failed in the
+ * browser but succeeded on the server (slow server, dropped connection) made a duplicate note.
+ */
+function noteIdForDraft(userId: string, draftKey: string): string {
+  const h = createHash('sha256').update(`note-draft:${userId}:${draftKey}`).digest('hex');
+  // Format as an RFC 4122 v4-shaped UUID (the column is uuid).
+  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,20 +56,45 @@ export async function POST(request: NextRequest) {
     const userId = session.user.id;
 
     const body = await request.json();
-    const { title, content } = body;
+    const { title, content, temporaryId } = body;
+
+    // The client's draft id makes the create idempotent: a retry lands on the note it already made.
+    const draftKey =
+      typeof temporaryId === 'string' && temporaryId.length > 0 && temporaryId.length <= 100
+        ? temporaryId
+        : null;
+    const id = draftKey ? noteIdForDraft(userId, draftKey) : undefined;
 
     const insertValues = {
+      ...(id ? { id } : {}),
       userId,
       title: title || 'Untitled',
       content: content || { ops: [{ insert: '\n' }] }
-    } as const;
+    };
 
-    const [newNote] = await dbMinimal
-      .insert(notes)
-      .values(insertValues)
-      .returning();
+    const upsertSet = {
+      title: sql`excluded.title`,
+      content: sql`excluded.content`,
+      updatedAt: new Date(),
+    };
 
-    return NextResponse.json({ success: true, data: newNote });
+    // A repeat for the same draft updates that note with the (newer) content this retry carries,
+    // instead of creating a second note. The id is derived from this user, so a conflict is
+    // always this user's own draft.
+    const [newNote] = id
+      ? await dbMinimal
+          .insert(notes)
+          .values(insertValues)
+          .onConflictDoUpdate({
+            target: notes.id,
+            set: upsertSet,
+            where: eq(notes.userId, userId),
+          })
+          .returning()
+      : await dbMinimal.insert(notes).values(insertValues).returning();
+
+    if (newNote) return NextResponse.json({ success: true, data: newNote });
+    return NextResponse.json({ success: false, error: 'Failed to create note' }, { status: 500 });
   } catch (error) {
     console.error('Error creating note:', error);
 

@@ -150,7 +150,8 @@ export function useNotes() {
         // sidebar list keeps the SAME element across the draft→saved swap — no remount,
         // no visual jump. Loaded notes have no _clientKey and key by their real id.
         const withKey = { ...savedNote, _clientKey: newNote.temporaryId ?? savedNote.id } as Note
-        setNotes(prev => [withKey, ...prev])
+        // (An idempotent retry can return a note that's already listed — don't add it twice.)
+        setNotes(prev => [withKey, ...prev.filter(n => n.id !== withKey.id)])
         publishSync<Note>({ kind: 'notes', op: 'upsert', item: savedNote })
         return withKey
       } catch (error) {

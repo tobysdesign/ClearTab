@@ -1305,6 +1305,20 @@ export function NotesWidget() {
       const detail = (event as CustomEvent<{ kind: string; id: string; saved?: Note }>).detail;
       if (detail?.kind !== "note" || !detail.saved?.id) return;
       const saved = detail.saved;
+      // The outbox created a draft that's still open here: adopt it (don't create another).
+      if (detail.id.startsWith("draft-") && activeNoteRef.current?.id === detail.id) {
+        const cur = activeNoteRef.current;
+        const parsed = normalizeNoteContent(saved.content);
+        const next = { ...saved, title: cur.title ?? saved.title, content: cur.content ?? parsed };
+        activeNoteIdRef.current = saved.id;
+        activeNoteRef.current = next;
+        lastSavedContent.current = JSON.stringify(parsed);
+        lastSavedTitle.current = saved.title || "";
+        setActiveNote(next);
+        setDraftNote((prev) => (prev && prev.id === detail.id ? null : prev));
+        applyRemoteNote({ ...saved, _clientKey: detail.id } as Note);
+        return;
+      }
       if (activeNoteRef.current?.id === saved.id) liveSyncRef.current.applyRemoteToActive(saved);
       else applyRemoteNote(saved);
     };
