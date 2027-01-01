@@ -57,7 +57,10 @@
     box-sizing: border-box;
     border: none;
     background: transparent;
-    padding: 8px 0 0;
+    /* Figma's "Padder": centre the title's FIRST line on the 40px row (checkbox column, close
+       button); longer titles wrap downward from there. One rule for every state, derived from
+       the line height rather than hand-tuned 8px / 10px. */
+    padding: calc((40px - 1lh) / 2) 0 0;
     color: #e2e2e2;
     font-family: "Inter Display", "Inter", system-ui, sans-serif;
     font-size: 18px;
@@ -68,10 +71,6 @@
     overflow: hidden;
     white-space: pre-wrap;
     word-break: break-word;
-}
-
-.viewing .titleInput {
-    padding-top: 10px;
 }
 
 .titleInput::placeholder {
