@@ -367,7 +367,7 @@
        the header's own padding-left (10px) is the inset, matching the content well
        below; an extra inset here pushed the title 10px right of the body. */
     min-height: 0;
-    padding: 2px 0;
+    padding: 0;
     background: transparent;
     border: none;
     border-radius: 0;
@@ -377,7 +377,9 @@
 .notesTitleInput {
     /* box model */
     width: 100%;
-    padding: 0;
+    /* Same as the task sheet title: centre the FIRST line on the 40px header buttons (mic, ⋮);
+       longer titles wrap downward. (40 − 24) / 2 = 8px. */
+    padding: calc((40px - 1lh) / 2) 0 0;
     border: none;
     outline: none;
     resize: none;
@@ -390,11 +392,12 @@
     overflow-y: hidden;
     scrollbar-width: none;
 
-    /* typography */
-    font-weight: 600;
-    font-size: 16px;
-    line-height: 22px;
-    color: #d2d2d2;
+    /* typography — matches the task sheet title: Inter Display Medium 20 / 24, #e2e2e2 */
+    font-family: "Inter Display", "Inter", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 24px;
+    color: #e2e2e2;
 
     /* visual */
     background-color: transparent;
@@ -405,10 +408,10 @@
 }
 
 .notesTitleInput::placeholder {
-    /* typography */
-    color:#999;
-    font-style: normal;
-    font-weight: 400;
+    /* typography — matches the task sheet title placeholder */
+    color: rgba(196, 196, 196, 0.5);
+    font-weight: 600;
+    font-style: italic;
 }
 
 .notesActions {
