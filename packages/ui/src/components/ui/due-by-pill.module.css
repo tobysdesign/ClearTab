@@ -15,7 +15,7 @@
   color: #787878;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: color 0.24s ease, border-color 0.24s ease, background 0.24s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -28,20 +28,20 @@
 }
 
 /* Empty state: muted; brighten on hover/focus. */
-.empty:hover,
-.empty:focus-visible {
+.pill[data-state='empty']:hover,
+.pill[data-state='empty']:focus-visible {
   outline: none;
   color: #f4f4f5;
 }
 
-/* Calendar open. */
-.selected {
+/* States via data-state (empty | open | set). Calendar open: */
+.pill[data-state='open'] {
   border-color: #8d8d8d;
   color: #f4f4f5;
 }
 
 /* Date set: green. */
-.active {
+.pill[data-state='set'] {
   border-color: #246943;
   color: #398d5f;
 }
@@ -77,7 +77,7 @@
   line-height: 1;
   color: #f4f4f5;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.24s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -89,7 +89,6 @@
 
 .splitMore {
   height: 100%;
-  border-color: #8d8d8d;
   border-radius: 4px 24px 24px 4px;
   padding: 0 10px 0 6px;
 }
@@ -101,6 +100,8 @@
 
 .splitEdit:hover,
 .splitEdit:focus-visible,
+.splitMore:hover,
+.splitMore:focus-visible,
 .splitOn {
   outline: none;
   border-color: #8d8d8d;
@@ -111,4 +112,17 @@
 .calendarPopover {
   width: auto;
   padding: 0;
+}
+
+/* State tweens: fast on, slightly slower off (base transition is the "off"). */
+.pill:hover,
+.pill:focus-visible,
+.splitEdit:hover,
+.splitMore:hover {
+  transition-duration: 0.1s;
+}
+.pill:active,
+.splitEdit:active,
+.splitMore:active {
+  transition-duration: 0.05s;
 }

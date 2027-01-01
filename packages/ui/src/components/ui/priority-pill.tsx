@@ -23,13 +23,15 @@ export function PriorityPill({ active, onChange, className = '' }: PriorityPillP
   const removing = active && hovered
   const Icon = removing ? RemoveIcon : active || hovered ? PriorityIcon : MakePriorityIcon
 
-  const stateClass = removing ? styles.remove : active ? styles.active : hovered ? styles.hover : ''
+  // State lives in data-state (readable + editable in DevTools): default | hover | active | remove.
+  const state = removing ? 'remove' : active ? 'active' : hovered ? 'hover' : 'default'
 
   return (
     <button
       type="button"
       aria-pressed={active}
-      className={`${styles.pill} ${stateClass} ${className}`.trim()}
+      className={`${styles.pill} ct-pill ct-pill--priority ${className}`.trim()}
+      data-state={state}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onClick={() => onChange(!active)}

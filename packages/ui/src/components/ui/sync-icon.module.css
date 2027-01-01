@@ -114,3 +114,160 @@
   75.08% { opacity: 1; animation-timing-function: linear; }
   100% { opacity: 1; }
 }
+
+
+/* ─── Primary tone (Figma "Sync indicator · Motion", node 2700:19238; 4.4s) ───────────────────
+   For the light Done disc. The light disc shrinks to a dot and fades, revealing a dark disc with
+   a faint ring guide while the grey stroke orbits; then the disc grows back and the exact rest
+   pose (dark arrow on light) snaps in at start and finish. */
+.primaryTone .svg {
+  overflow: visible;
+}
+
+.pBase {
+  fill: #151515;
+}
+
+.pRingGuide {
+  fill: none;
+  stroke: rgba(71, 71, 71, 0.5);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.pDisc {
+  fill: var(--sync-pose-fill, #f0f0f0);
+  stroke: #d9d9d9;
+  stroke-width: 1;
+  transform-box: view-box;
+  transform-origin: 20px 20px;
+}
+
+.primaryTone .stroke,
+.primaryTone .half {
+  stroke: #bdbebe;
+}
+
+.pPoseDisc {
+  fill: var(--sync-pose-fill, #f0f0f0);
+}
+
+.pPoseArrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* At rest only the pose shows (the animated layers sit beneath it, hidden). */
+.primaryTone[data-running='false'] .pAnimated {
+  visibility: hidden;
+}
+
+.primaryTone[data-running='true'] .stroke {
+  animation: pStroke 4.4s linear infinite;
+}
+
+.primaryTone[data-running='true'] .right {
+  animation: pHeadRight 4.4s linear infinite, pHeadOpacity 4.4s linear infinite;
+}
+
+.primaryTone[data-running='true'] .left {
+  animation: pHeadLeft 4.4s linear infinite, pHeadOpacity 4.4s linear infinite;
+}
+
+.primaryTone[data-running='true'] .pDisc {
+  animation: pDiscScale 4.4s linear infinite, pDiscOpacity 4.4s linear infinite;
+}
+
+.primaryTone[data-running='true'] .pRingGuide {
+  animation: pRing 4.4s linear infinite;
+}
+
+.primaryTone[data-running='true'] .pPose {
+  animation: pPose 4.4s linear infinite;
+}
+
+@keyframes pStroke {
+  0% { stroke-dasharray: 0.0264 1; stroke-dashoffset: 0; animation-timing-function: linear; }
+  4.8% { stroke-dasharray: 0.0264 1; stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  10.9% { stroke-dasharray: 0.0478 1; stroke-dashoffset: -0.007; animation-timing-function: linear; }
+  16.6% { stroke-dasharray: 0.07 1; stroke-dashoffset: -0.031; animation-timing-function: linear; }
+  22.7% { stroke-dasharray: 0.084 1; stroke-dashoffset: -0.112; animation-timing-function: linear; }
+  30.9% { stroke-dasharray: 0.055 1; stroke-dashoffset: -0.215; animation-timing-function: linear; }
+  39.8% { stroke-dasharray: 0.097 1; stroke-dashoffset: -0.306; animation-timing-function: linear; }
+  48.6% { stroke-dasharray: 0.055 1; stroke-dashoffset: -0.429; animation-timing-function: linear; }
+  57% { stroke-dasharray: 0.093 1; stroke-dashoffset: -0.526; animation-timing-function: linear; }
+  65.9% { stroke-dasharray: 0.059 1; stroke-dashoffset: -0.65; animation-timing-function: linear; }
+  73.9% { stroke-dasharray: 0.089 1; stroke-dashoffset: -0.755; animation-timing-function: linear; }
+  81.8% { stroke-dasharray: 0.0832 1; stroke-dashoffset: -0.864; animation-timing-function: linear; }
+  86.6% { stroke-dasharray: 0.056 1; stroke-dashoffset: -0.925; animation-timing-function: cubic-bezier(0, 0, 0.58, 1); }
+  91.9% { stroke-dasharray: 0.0264 1; stroke-dashoffset: -0.9736; animation-timing-function: linear; }
+  100% { stroke-dasharray: 0.0264 1; stroke-dashoffset: -0.9736; }
+}
+
+@keyframes pHeadRight {
+  0% { transform: rotate(0deg); animation-timing-function: linear; }
+  4.09% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  8.18% { transform: rotate(-45deg); animation-timing-function: linear; }
+  89.43% { transform: rotate(-45deg); animation-timing-function: cubic-bezier(0, 0, 0.58, 1); }
+  93.86% { transform: rotate(4deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  96.36% { transform: rotate(0deg); animation-timing-function: linear; }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes pHeadLeft {
+  0% { transform: rotate(0deg); animation-timing-function: linear; }
+  4.09% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  8.18% { transform: rotate(45deg); animation-timing-function: linear; }
+  89.43% { transform: rotate(45deg); animation-timing-function: cubic-bezier(0, 0, 0.58, 1); }
+  93.86% { transform: rotate(-4deg); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  96.36% { transform: rotate(0deg); animation-timing-function: linear; }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes pHeadOpacity {
+  0% { opacity: 1; animation-timing-function: linear; }
+  5.91% { opacity: 1; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  9.55% { opacity: 0; animation-timing-function: linear; }
+  89.77% { opacity: 0; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  92.39% { opacity: 1; animation-timing-function: linear; }
+  100% { opacity: 1; }
+}
+
+@keyframes pDiscOpacity {
+  0% { opacity: 1; animation-timing-function: linear; }
+  8.52% { opacity: 1; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  9.89% { opacity: 0; animation-timing-function: linear; }
+  90.57% { opacity: 0; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  91.93% { opacity: 1; animation-timing-function: linear; }
+  100% { opacity: 1; }
+}
+
+@keyframes pDiscScale {
+  0% { transform: scale(1); animation-timing-function: linear; }
+  3.64% { transform: scale(1); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  9.89% { transform: scale(0.045); animation-timing-function: linear; }
+  90.57% { transform: scale(0.045); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  96.93% { transform: scale(1); animation-timing-function: linear; }
+  100% { transform: scale(1); }
+}
+
+@keyframes pRing {
+  0% { opacity: 0; animation-timing-function: linear; }
+  3.98% { opacity: 0; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  9.32% { opacity: 1; animation-timing-function: linear; }
+  91.02% { opacity: 1; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  96.59% { opacity: 0; animation-timing-function: linear; }
+  100% { opacity: 0; }
+}
+
+@keyframes pPose {
+  0% { opacity: 1; animation-timing-function: linear; }
+  3.63% { opacity: 1; animation-timing-function: linear; }
+  3.64% { opacity: 0; animation-timing-function: linear; }
+  97.26% { opacity: 0; animation-timing-function: linear; }
+  97.27% { opacity: 1; animation-timing-function: linear; }
+  100% { opacity: 1; }
+}

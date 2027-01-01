@@ -81,6 +81,7 @@ import { apiFetch } from '@/lib/api-fetch'
 import { ackSaved, markFailed, markSaving, recordEdit, startOutbox } from '@/lib/save-outbox'
 import { SaveStatus, useSaveState } from '@/components/ui/save-status'
 import { SyncIcon } from '@/components/ui/sync-icon'
+import { ctButton } from '@cleartab/ui'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useIsStacked } from '@/hooks/use-stacked-layout'
 // API functions for tasks
@@ -137,6 +138,9 @@ interface EditTaskFormProps {
   isCreating?: boolean;
   isLoadingTask?: boolean; // Add loading state prop
   moreMenu?: React.ReactNode; // The "⋮" actions menu (Delete), shown bottom-left when editing
+  /** Reports whether the user has changed anything since this task/draft was opened (the
+   *  drawer only lets a click on the overlay dismiss an unedited sheet). */
+  onEditedChange?: (edited: boolean) => void;
 }
 
 const taskSchema = z.object({
@@ -158,7 +162,21 @@ export function EditTaskForm({
   isCreating = false,
   isLoadingTask = false,
   moreMenu,
+  onEditedChange,
 }: EditTaskFormProps) {
+  // Edited since opened? (Reset when a different task / a new draft is opened.)
+  const editedRef = React.useRef(false);
+  const onEditedChangeRef = React.useRef(onEditedChange);
+  onEditedChangeRef.current = onEditedChange;
+  const markEdited = React.useCallback(() => {
+    if (editedRef.current) return;
+    editedRef.current = true;
+    onEditedChangeRef.current?.(true);
+  }, []);
+  useEffect(() => {
+    editedRef.current = false;
+    onEditedChangeRef.current?.(false);
+  }, [task?.id, isCreating]);
   const initialDescription = initialText;
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -344,6 +362,23 @@ export function EditTaskForm({
     startOutbox();
   }, []);
 
+  // ⌘/Ctrl+S while a task is open: save it now (new tasks stay drafts until "Add task").
+  const onSubmitRef = React.useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!task?.id && !isCreating) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's' || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (backgroundSaveTimeoutRef.current) {
+        clearTimeout(backgroundSaveTimeoutRef.current);
+        backgroundSaveTimeoutRef.current = null;
+      }
+      onSubmitRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [task?.id, isCreating]);
+
   // ⌘/Ctrl+Enter adds the draft (the drawer handles ⌘↵ for existing tasks).
   useEffect(() => {
     if (!isCreating) return;
@@ -489,6 +524,10 @@ export function EditTaskForm({
     return chainedSave;
   };
 
+  onSubmitRef.current = () => {
+    void onSubmit();
+  };
+
   // Define scheduleBackgroundSave AFTER onSubmit to avoid circular dependency
   const scheduleBackgroundSave = React.useCallback(() => {
     // Clear any existing timeout
@@ -517,6 +556,7 @@ export function EditTaskForm({
 
   // Define handleFormChange after all dependencies are available
   const handleFormChange = React.useCallback((forceSubmit = false) => {
+    markEdited();
     console.log('🔧 EditTaskForm handleFormChange - forceSubmit:', forceSubmit);
 
     if (forceSubmit) {
@@ -531,10 +571,11 @@ export function EditTaskForm({
       console.log('🔧 EditTaskForm - Scheduling background save');
       scheduleBackgroundSave();
     }
-  }, [onSubmit, scheduleBackgroundSave]);
+  }, [onSubmit, scheduleBackgroundSave, markEdited]);
 
   // Use onChange for editor, with background save like notes widget
   const handleEditorChange = (content: QuillDelta) => {
+    markEdited();
     console.log('🔧 EditTaskForm Editor content changed');
 
     // Update ref first - this is our source of truth
@@ -672,7 +713,7 @@ export function EditTaskForm({
 
               <div className={styles.pillsRow}>
                 {!showDetails && (
-                  <button type="button" className={styles.detailsPill} onClick={focusDetails}>
+                  <button type="button" className={ctButton({ tier: 'tertiary' })} onClick={focusDetails}>
                     <DetailsIcon size={20} />
                     <span>Details</span>
                   </button>
@@ -719,7 +760,7 @@ export function EditTaskForm({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className={styles.addTaskBtn}
+                    className={ctButton({ tier: 'primary' })}
                     onClick={() => void commitNewTask()}
                     disabled={!titleReady || isAdding}
                   >
@@ -740,7 +781,7 @@ export function EditTaskForm({
                   shortcut="⌘ ↵"
                   onClick={onClose}
                 >
-                  <SyncIcon state={saveState === 'saving' ? 'syncing' : 'idle'} />
+                  <SyncIcon tone="primary" state={saveState === 'saving' ? 'syncing' : 'idle'} />
                 </ActionButton>
               </div>
             )}

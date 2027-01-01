@@ -1,0 +1,246 @@
+/*
+ * ClearTab button system — ONE source of truth for every button's size + tier + state.
+ *
+ * Every button renders `.root` plus readable global modifier classes, and the rules below key off
+ * those classes. So in DevTools you can swap them and the button restyles live:
+ *
+ *   ct-btn                              base (always present)
+ *   ct-btn--sm | ct-btn--md | ct-btn--lg   size: 34px (dense: settings, some popovers) /
+ *                                          40px (default, Figma) / 44px (sparing, e.g. marketing)
+ *   ct-btn--primary | ct-btn--tertiary    tiers named as in Figma (Primary / Tertiary buttons)
+ *   ct-btn--ghost                        no fill or ring until hover (the old "tertiary"/ghost)
+ *   ct-btn--danger | ct-btn--success | ct-btn--link
+ *   ct-btn--icon                         icon-only: a circle, width = height
+ *   data-state="pressed"                 forced pressed look (e.g. the menu it opens is open)
+ *
+ * Values are from the Figma "Primary Button" / "Tertiary Button" component sets.
+ * The modifiers are wrapped in :global(...) so they keep their readable names; they only take
+ * effect together with the local .root, so nothing else on the page is affected.
+ */
+
+.root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  font-family: "Inter Display", "Inter", system-ui, sans-serif;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  /* State tweens: slightly slower off (this) than on (:hover / :active below). */
+  transition: background-color 0.24s ease, border-color 0.24s ease, color 0.24s ease,
+    opacity 0.24s ease;
+}
+
+.root:hover,
+.root:focus-visible {
+  transition-duration: 0.1s;
+}
+
+.root:active {
+  transition-duration: 0.05s;
+}
+
+.root:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.root:disabled,
+.root[aria-disabled='true'] {
+  cursor: default;
+  pointer-events: none;
+}
+
+.root > svg {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* ── Sizes ─────────────────────────────────────────────────────────────────────────────── */
+
+.root:global(.ct-btn--sm) {
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.root:global(.ct-btn--md) {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 6px 16px;
+  font-size: 14px;
+}
+
+/* Figma IconLeft: a leading icon tightens the left padding. */
+.root:global(.ct-btn--md):has(> svg:first-child):not(:global(.ct-btn--icon)) {
+  padding-left: 12px;
+}
+
+.root:global(.ct-btn--lg) {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.root:global(.ct-btn--sm) > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.root:global(.ct-btn--md) > svg,
+.root:global(.ct-btn--lg) > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Icon-only: a circle the size of the button height. */
+.root:global(.ct-btn--icon) {
+  padding: 0;
+  border-radius: 50%;
+}
+
+.root:global(.ct-btn--icon):global(.ct-btn--sm) {
+  width: 34px;
+  height: 34px;
+}
+
+.root:global(.ct-btn--icon):global(.ct-btn--md) {
+  width: 40px;
+  height: 40px;
+}
+
+.root:global(.ct-btn--icon):global(.ct-btn--lg) {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── Tiers ─────────────────────────────────────────────────────────────────────────────── */
+
+/* Primary (Figma Primary Button): light CTA. */
+.root:global(.ct-btn--primary) {
+  --sync-pose-fill: #cecece;
+  background-color: #cecece;
+  color: #333232;
+}
+
+.root:global(.ct-btn--primary):hover,
+.root:global(.ct-btn--primary):focus-visible {
+  --sync-pose-fill: #f0f0f0;
+  background-color: #f0f0f0;
+  color: #1a1a1a;
+}
+
+.root:global(.ct-btn--primary):active,
+.root:global(.ct-btn--primary)[data-state='pressed'] {
+  --sync-pose-fill: #ffffff;
+  background-color: #ffffff;
+  border-color: #e2e2e2;
+  color: #1a1a1a;
+}
+
+.root:global(.ct-btn--primary):disabled,
+.root:global(.ct-btn--primary)[aria-disabled='true'] {
+  background-color: #717171;
+  border-color: transparent;
+  color: #333232;
+}
+
+/* Tertiary (Figma Tertiary Button): the standard dark bordered button / action disc. */
+.root:global(.ct-btn--tertiary) {
+  background-color: #151515;
+  border-color: #474747;
+  color: #bababa;
+}
+
+.root:global(.ct-btn--tertiary):hover,
+.root:global(.ct-btn--tertiary):focus-visible {
+  border-color: #7b7b7b;
+  color: #f4f4f5;
+}
+
+.root:global(.ct-btn--tertiary):active,
+.root:global(.ct-btn--tertiary)[data-state='pressed'] {
+  border-color: #f4f4f5;
+  color: #f4f4f5;
+}
+
+.root:global(.ct-btn--tertiary):disabled,
+.root:global(.ct-btn--tertiary)[aria-disabled='true'] {
+  background-color: #5c5c5c;
+  border-color: #474747;
+  color: #898989;
+}
+
+/* Ghost: no fill or ring until hover (low emphasis). */
+.root:global(.ct-btn--ghost) {
+  background-color: transparent;
+  border-color: transparent;
+  color: #919191;
+}
+
+.root:global(.ct-btn--ghost):hover,
+.root:global(.ct-btn--ghost):focus-visible,
+.root:global(.ct-btn--ghost)[data-state='pressed'] {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #e5e5e5;
+}
+
+.root:global(.ct-btn--ghost):disabled {
+  opacity: 0.5;
+}
+
+/* Danger / success: flat, coloured ring + text. */
+.root:global(.ct-btn--danger) {
+  background-color: transparent;
+  border-color: rgba(255, 90, 90, 0.4);
+  color: #ff7a7a;
+}
+
+.root:global(.ct-btn--danger):hover,
+.root:global(.ct-btn--danger):focus-visible {
+  background-color: rgba(255, 80, 80, 0.12);
+  border-color: rgba(255, 120, 120, 0.75);
+  color: #ff9a9a;
+}
+
+.root:global(.ct-btn--success) {
+  background-color: transparent;
+  border-color: rgba(120, 220, 150, 0.4);
+  color: #8fe3ab;
+}
+
+.root:global(.ct-btn--success):hover,
+.root:global(.ct-btn--success):focus-visible {
+  background-color: rgba(120, 220, 150, 0.12);
+  border-color: rgba(120, 230, 160, 0.75);
+  color: #aef0c3;
+}
+
+.root:global(.ct-btn--danger):disabled,
+.root:global(.ct-btn--success):disabled {
+  opacity: 0.5;
+}
+
+/* Link: inline text, no box. */
+.root:global(.ct-btn--link) {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  border-color: transparent;
+  color: #7ab8ff;
+}
+
+.root:global(.ct-btn--link):hover {
+  color: #a3cfff;
+}

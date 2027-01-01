@@ -25,6 +25,9 @@ interface MobileSheetProps {
   /** Class on the backdrop scrim, to tint it per-caller (sets the `--scrim-bg` /
    * `--scrim-blur` custom properties). */
   scrimClassName?: string
+  /** Whether tapping the backdrop closes the sheet (e.g. only while nothing's been edited).
+   *  When false the sheet nudges instead. The backdrop always blocks the page behind. */
+  dismissible?: boolean
 }
 
 /**
@@ -43,7 +46,17 @@ export function MobileSheet({
   children,
   className,
   scrimClassName,
+  dismissible = true,
 }: MobileSheetProps) {
+  const [nudging, setNudging] = React.useState(false)
+  const onScrimClick = React.useCallback(() => {
+    if (dismissible) {
+      onClose?.()
+      return
+    }
+    setNudging(true)
+    window.setTimeout(() => setNudging(false), 320)
+  }, [dismissible, onClose])
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => setMounted(true), [])
   // Raise the global overlay flag while open so popovers/tooltips spawned from
@@ -59,11 +72,11 @@ export function MobileSheet({
       {/* Backdrop wash behind the card. Clicking it (outside the card) closes. */}
       <div
         className={cn(styles.scrim, isOpen ? styles.scrimOpen : styles.scrimClosed, scrimClassName)}
-        onClick={onClose}
+        onClick={onScrimClick}
         aria-hidden
       />
       <div
-        className={cn(styles.sheet, isOpen ? styles.open : styles.closed, className)}
+        className={cn(styles.sheet, isOpen ? styles.open : styles.closed, nudging && styles.nudge, className)}
         aria-hidden={!isOpen}
         role="dialog"
         aria-modal={isOpen}

@@ -15,7 +15,7 @@
   color: #bababa;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: color 0.24s ease, border-color 0.24s ease, background 0.24s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -33,29 +33,40 @@
   white-space: nowrap;
 }
 
+/* States via data-state (default | hover | active | remove). */
 /* Off + hover: bright text/icon. */
-.hover {
+.pill[data-state='hover'] {
   color: #f4f4f5;
 }
 
 /* Off + pressed. */
-.pill:not(.active):not(.remove):active {
+.pill[data-state='default']:active,
+.pill[data-state='hover']:active {
   border-color: #8d8d8d;
   color: #f4f4f5;
 }
 
 /* On (priority set): indigo. */
-.active {
+.pill[data-state='active'] {
   border-color: #394f8d;
   color: #466acd;
 }
 
 /* On + hover: red remove affordance; pressed brightens the border. */
-.remove {
+.pill[data-state='remove'] {
   border-color: #9c4747;
   color: #cd6b6b;
 }
 
-.remove:active {
+.pill[data-state='remove']:active {
   border-color: #cd6b6b;
+}
+
+/* State tweens: fast on, slightly slower off (base transition is the "off"). */
+.pill:hover,
+.pill:focus-visible {
+  transition-duration: 0.1s;
+}
+.pill:active {
+  transition-duration: 0.05s;
 }

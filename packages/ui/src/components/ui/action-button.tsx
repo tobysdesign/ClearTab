@@ -9,7 +9,7 @@ import {
   ArrowDownIcon,
 } from '@/components/icons'
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from './tooltip'
-import styles from './action-button.module.css'
+import { ctButton } from '../button/ct-button'
 
 export type ActionButtonVariant = 'more' | 'close' | 'add' | 'voice' | 'done'
 
@@ -27,7 +27,7 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
 }
 
 const GLYPHS: Record<ActionButtonVariant, React.ReactNode> = {
-  more: <MoreVertIcon size={18} />,
+  more: <MoreVertIcon size={14} />,
   close: <CloseIcon size={20} />,
   add: <AddIcon size={20} />,
   voice: <VoiceIcon size={20} />,
@@ -50,7 +50,8 @@ export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProp
         ref={ref}
         type="button"
         aria-label={props['aria-label'] ?? label}
-        className={`${styles.btn} ${tone === 'primary' ? styles.primary : ''} ${active ? styles.pressed : ''} ${className ?? ''}`.trim()}
+        className={`${ctButton({ tier: tone === 'primary' ? 'primary' : 'tertiary', icon: true })} ${className ?? ''}`.trim()}
+        data-state={active ? 'pressed' : undefined}
         {...props}
       >
         {children ?? GLYPHS[variant]}

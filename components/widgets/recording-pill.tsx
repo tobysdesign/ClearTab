@@ -16,8 +16,9 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from "@cleartab/ui";
-import { CheckIcon, PauseIcon, TrashIcon, MicIcon, ArrowUpRightIcon } from "@/components/icons";
+import { CheckIcon, PauseIcon, TrashIcon, MicIcon, ArrowUpRightIcon, VoiceIcon } from "@/components/icons";
 import { useVoiceRecording, transcribePhaseLabel } from "@/components/providers/voice-recording-provider";
+import { ctButton } from "@cleartab/ui";
 import { cn } from "@/lib/utils";
 import styles from "./recording-pill.module.css";
 
@@ -62,10 +63,10 @@ export function VoiceMicButton({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className={cn(styles.micButton, className)}
+            className={cn(ctButton({ icon: true }), styles.micButton, className)}
             aria-label="Voice note active in another tab"
           >
-            <MicIcon size={16} />
+            <VoiceIcon size={20} />
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" sideOffset={6} className={styles.micPopover}>
@@ -82,13 +83,13 @@ export function VoiceMicButton({
   return (
     <button
       type="button"
-      className={cn(styles.micButton, className)}
+      className={cn(ctButton({ icon: true }), styles.micButton, className)}
       onClick={isActive ? undefined : onStart}
       disabled={isActive}
       aria-label={isActive ? "Recording voice note" : "Record a voice note"}
       title={isActive ? "Recording…" : "Record a voice note"}
     >
-      <MicIcon size={16} />
+      <VoiceIcon size={20} />
     </button>
   );
 }

@@ -44,6 +44,13 @@ interface DockPanelProps {
   /** Class applied to the scrim element, to tint it per-caller (sets the
    * `--scrim-bg` / `--scrim-blur` custom properties). */
   scrimClassName?: string
+  /** Modal mode: the scrim captures clicks, so nothing behind the panel is clickable. A click
+   *  on it closes the panel only when `dismissible`; otherwise the panel nudges instead. */
+  modal?: boolean
+  /** With `modal`: whether a click on the overlay closes the panel (e.g. only while unedited). */
+  dismissible?: boolean
+  /** Backdrop blur for the scrim (animated on/off with it), e.g. "blur(1px)". */
+  scrimBlur?: string
   /** Use the trigger-spotlight scrim (dims all but the trigger) rather than a
    * full-viewport wash. Defaults to `anchorToTrigger`, so contextual popovers
    * spotlight by default; pass `false` to keep trigger-anchored positioning but
@@ -126,6 +133,9 @@ export function DockPanel({
   keepMounted = false,
   anchorToTrigger = false,
   scrimClassName,
+  modal = false,
+  dismissible = true,
+  scrimBlur = 'blur(0px)',
   spotlight,
 }: DockPanelProps) {
   // Spotlight by default for contextual popovers; a caller can force the uniform
@@ -159,6 +169,23 @@ export function DockPanel({
   const panelId = React.useId()
   const onCloseRef = React.useRef(onClose)
   onCloseRef.current = onClose
+  const modalRef = React.useRef(modal)
+  modalRef.current = modal
+  const dismissibleRef = React.useRef(dismissible)
+  dismissibleRef.current = dismissible
+  // A refused dismiss (modal + not dismissible) gives the panel a small nudge.
+  const [nudge, setNudge] = React.useState(0)
+  const [nudging, setNudging] = React.useState(false)
+  React.useEffect(() => {
+    if (!nudge) return
+    setNudging(true)
+    const t = window.setTimeout(() => setNudging(false), 320)
+    return () => window.clearTimeout(t)
+  }, [nudge])
+  const onScrimPointerDown = React.useCallback(() => {
+    if (dismissibleRef.current) onCloseRef.current()
+    else setNudge((n) => n + 1)
+  }, [])
   // Set by a React pointerdown handler on the panel, which (unlike a DOM
   // contains() check) also catches events from the panel's own portaled
   // descendants -- React events bubble through portals.
@@ -218,6 +245,8 @@ export function DockPanel({
       const inside = pointerInsideRef.current
       pointerInsideRef.current = false
       if (inside) return
+      // Modal: the scrim owns outside clicks (see onScrimPointerDown).
+      if (modalRef.current) return
       // Our own trigger: leave it to its click handler, so re-clicking the
       // button doesn't close-then-reopen the panel.
       const anchor = resolveAnchor()
@@ -364,11 +393,20 @@ export function DockPanel({
     ) : (
       <motion.div
         key="dock-scrim"
-        className={cn(styles.scrim, scrimClassName)}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        className={cn(styles.scrim, modal && styles.scrimModal, scrimClassName)}
+        // The wash and its blur tween together: quick on, a little slower off.
+        initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+        animate={{
+          opacity: 1,
+          backdropFilter: scrimBlur,
+          transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+        }}
+        exit={{
+          opacity: 0,
+          backdropFilter: 'blur(0px)',
+          transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] },
+        }}
+        onPointerDown={modal ? onScrimPointerDown : undefined}
       />
     )
 
@@ -395,7 +433,7 @@ export function DockPanel({
             transition={transition}
             onPointerDown={() => { pointerInsideRef.current = true }}
           >
-            <div ref={panelRef} className={cn(styles.panel, className)}>
+            <div ref={panelRef} className={cn(styles.panel, nudging && styles.nudge, className)}>
               {children}
             </div>
             <div className={cn(styles.tail, tailClass)} style={tailStyle} />
@@ -423,7 +461,7 @@ export function DockPanel({
             transition={transition}
             onPointerDown={() => { pointerInsideRef.current = true }}
           >
-            <div ref={panelRef} className={cn(styles.panel, className)}>
+            <div ref={panelRef} className={cn(styles.panel, nudging && styles.nudge, className)}>
               {children}
             </div>
             <div className={cn(styles.tail, tailClass)} style={tailStyle} />

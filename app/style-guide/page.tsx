@@ -134,7 +134,12 @@ export default function StyleGuidePage() {
     <div className={styles.page}>
       <h1 className={styles.title}>Button system</h1>
       <p className={styles.sub}>
-        Every button is <code>baseButton</code> + one tier. Specs measured live from the rendered button.
+        Every button is <code>ct-btn</code> + a size (<code>ct-btn--sm</code> 34 / <code>--md</code> 40 /{' '}
+        <code>--lg</code> 44) + a tier (<code>ct-btn--primary</code> / <code>--tertiary</code> /{' '}
+        <code>--ghost</code> / <code>--danger</code> / <code>--success</code> / <code>--link</code>), plus{' '}
+        <code>ct-btn--icon</code> for icon-only. The styles key off these classes, so editing them in
+        DevTools restyles the button live. Pills: <code>ct-pill</code> + <code>data-state</code>. Specs
+        measured live from the rendered button.
       </p>
 
       <section className={styles.section}>

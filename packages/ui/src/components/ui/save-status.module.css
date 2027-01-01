@@ -80,3 +80,78 @@
     animation: none;
   }
 }
+
+/* ── SaveIndicator: quiet, persistent, monotone ───────────────────────────────────────── */
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #6b6b6b;
+  outline: none;
+  cursor: default;
+}
+
+.indicator:focus-visible {
+  box-shadow: 0 0 0 1px #7b7b7b;
+}
+
+.indicatorDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: background 0.24s ease, box-shadow 0.24s ease, opacity 0.24s ease;
+}
+
+/* Saving: a very gentle breathe, same colour. */
+.ind_saving .indicatorDot {
+  animation: indicatorBreathe 1.6s ease-in-out infinite;
+}
+
+/* Just saved: a touch brighter for a moment, then back to rest. */
+.ind_saved {
+  color: #9a9a9a;
+}
+
+/* Problems: still monotone, but unmistakable — a hollow ring instead of a dot. */
+.ind_error .indicatorDot,
+.ind_offline .indicatorDot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px #bababa;
+  width: 8px;
+  height: 8px;
+}
+
+@keyframes indicatorBreathe {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+/* Tooltip body: headline + date rows, stacked. */
+.indicatorTip {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.tipHeadline {
+  font-size: 13px;
+}
+
+.tipRow {
+  font-size: 12px;
+  font-weight: 400;
+  color: #4a4a4a;
+}
+
+.tipLabel {
+  color: #6c6c6c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ind_saving .indicatorDot { animation: none; opacity: 1; }
+}

@@ -14,16 +14,22 @@
   backdrop-filter: var(--scrim-blur, none);
   -webkit-backdrop-filter: var(--scrim-blur, none);
   pointer-events: auto;
-  transition: opacity 0.2s ease;
+  /* Off: a little slower than on (see .scrimOpen). The blur tweens with the wash. */
+  transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    backdrop-filter 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    -webkit-backdrop-filter 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .scrimClosed {
   opacity: 0;
   pointer-events: none;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
 }
 
 .scrimOpen {
   opacity: 1;
+  transition-duration: 0.18s;
 }
 
 .sheet {
@@ -90,4 +96,15 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* A refused dismiss (edits in progress): a small, quick nudge. */
+.nudge {
+  animation: sheetNudge 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sheetNudge {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.012); }
+  100% { transform: scale(1); }
 }

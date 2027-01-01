@@ -111,33 +111,18 @@
 }
 
 /* Mic button beside the editor's "⋮" actions — matches ActionButton (a 36px bordered disc). */
+/* The mic is a shared-system icon disc (ct-btn ct-btn--md ct-btn--tertiary ct-btn--icon);
+   only its "disabled while a session runs" look is specific. */
 .micButton {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid #484848;
-  background: transparent;
-  color: #919191;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.micButton:hover:not(:disabled) {
-  background: #1a1a1a;
-  border-color: #3a3a3a;
-  color: #cfcfcf;
 }
 
 /* While a session is running the mic is simply faded + disabled — no ring, dot, or pulse. */
-.micButton:disabled {
+.micButton.micButton:disabled {
   cursor: default;
   opacity: 0.4;
+  background-color: #151515;
+  color: #bababa;
 }
 
 /* Resume (unpause) indicator inside the Pause/Resume button. */

@@ -118,38 +118,6 @@
     gap: 10px;
 }
 
-/* "Details" pill (Figma tertiary button, icon left): reveals the details field. */
-.detailsPill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 40px;
-    box-sizing: border-box;
-    padding: 6px 16px 6px 12px;
-    border-radius: 24px;
-    border: 1px solid #474747;
-    background: #151515;
-    color: #bababa;
-    font-family: "Inter Display", "Inter", system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.detailsPill:hover,
-.detailsPill:focus-visible {
-    outline: none;
-    border-color: #7b7b7b;
-    color: #f4f4f5;
-}
-
-.detailsPill:active {
-    border-color: #f4f4f5;
-}
-
 /* Footer: divider, actions right-aligned; status (if any) on the left. */
 .footer {
     display: flex;
@@ -173,39 +141,6 @@
     display: flex;
     align-items: center;
     gap: 20px;
-}
-
-/* Add task (Figma Primary Button, icon left): #cecece, disabled #717171; 40px. */
-.addTaskBtn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 40px;
-    box-sizing: border-box;
-    padding: 6px 16px;
-    border-radius: 24px;
-    border: none;
-    background: #cecece;
-    color: #333232;
-    font-family: "Inter Display", "Inter", system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    transition: background 0.15s ease;
-}
-
-.addTaskBtn:hover:not(:disabled) {
-    background: #f0f0f0;
-}
-
-.addTaskBtn:active:not(:disabled) {
-    background: #ffffff;
-}
-
-.addTaskBtn:disabled {
-    background: #717171;
-    cursor: default;
 }
 
 .skeletons {
@@ -241,3 +176,4 @@
         background-position: 200% 0;
     }
 }
+

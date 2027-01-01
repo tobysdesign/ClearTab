@@ -69,6 +69,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 type Listener = () => void;
 const listeners = new Set<Listener>();
 const states = new Map<string, SaveState>();
+const lastSavedAt = new Map<string, number>();
 const savedTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function setState(key: string, state: SaveState) {
@@ -76,6 +77,7 @@ function setState(key: string, state: SaveState) {
   if (t) clearTimeout(t);
   savedTimers.delete(key);
   states.set(key, state);
+  if (state === 'saved') lastSavedAt.set(key, Date.now());
   if (state === 'saved') {
     // "Saved" is a moment, not a state to keep showing.
     savedTimers.set(
@@ -98,6 +100,12 @@ export function getSaveState(kind: OutboxKind, id: string | null | undefined): S
   if ((state === 'error' || state === 'saving') && isBrowser() && !navigator.onLine) return 'offline';
   if (state === 'idle' && readAll()[key] && isBrowser() && !navigator.onLine) return 'offline';
   return state;
+}
+
+/** When this tab last saw this item confirmed by the server (ms epoch), if it has. */
+export function getLastSavedAt(kind: OutboxKind, id: string | null | undefined): number | null {
+  if (!id) return null;
+  return lastSavedAt.get(keyOf(kind, id)) ?? null;
 }
 
 export function subscribeSaveStatus(listener: Listener): () => void {
@@ -170,13 +178,20 @@ export function markFailed(kind: OutboxKind, id: string, error: unknown) {
   const all = readAll();
   const key = keyOf(kind, id);
   const entry = all[key];
+  let attempts = 1;
   if (entry) {
     entry.attempts += 1;
-    entry.nextAttemptAt = Date.now() + Math.min(MAX_BACKOFF_MS, 1_000 * 2 ** Math.min(entry.attempts, 6));
+    attempts = entry.attempts;
+    // First failure: retry after a second. Then 2s, 4s, 8s … up to a minute.
+    entry.nextAttemptAt =
+      Date.now() + (attempts === 1 ? 1_000 : Math.min(MAX_BACKOFF_MS, 1_000 * 2 ** Math.min(attempts - 1, 6)));
     entry.lastError = error instanceof Error ? error.message : String(error);
     writeAll(all);
   }
-  setState(key, isBrowser() && !navigator.onLine ? 'offline' : 'error');
+  const offline = isBrowser() && !navigator.onLine;
+  // A single blip (e.g. a browser dialog holding the page, a dropped request) shouldn't raise an
+  // alarm: stay "Saving…" through the quick first retry; only a repeat failure shows as an error.
+  setState(key, offline ? 'offline' : attempts <= 1 ? 'saving' : 'error');
   scheduleFlush();
 }
 
@@ -286,7 +301,9 @@ function scheduleFlush(delay?: number) {
   if (flushTimer) clearTimeout(flushTimer);
   const all = Object.values(readAll());
   if (all.length === 0) return;
-  const soonest = Math.min(...all.map((e) => Math.max(e.nextAttemptAt, e.touchedAt + ORPHAN_MS)));
+  const soonest = Math.min(
+    ...all.map((e) => (e.attempts > 0 ? e.nextAttemptAt : e.touchedAt + ORPHAN_MS)),
+  );
   const wait = delay ?? Math.max(500, soonest - Date.now());
   flushTimer = setTimeout(() => void flushOutbox(), wait);
 }
@@ -303,7 +320,11 @@ export async function flushOutbox(opts: { force?: boolean } = {}) {
     try {
       const now = Date.now();
       for (const entry of Object.values(readAll())) {
-        const due = opts.force || (now >= entry.nextAttemptAt && now - entry.touchedAt >= ORPHAN_MS);
+        const due =
+          opts.force ||
+          (entry.attempts > 0
+            ? now >= entry.nextAttemptAt // a failed save: retry on its backoff
+            : now - entry.touchedAt >= ORPHAN_MS); // never sent: only once nobody's editing it
         if (!due) continue;
         const key = keyOf(entry.kind, entry.id);
         setState(key, 'saving');

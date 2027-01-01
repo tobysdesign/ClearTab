@@ -59,13 +59,14 @@ import { mergeNoteContent } from "@/lib/note-merge";
 import {
   ackSaved,
   discardEntry,
+  getSaveState,
   markFailed,
   markSaving,
   recordEdit,
   renameEntry,
   startOutbox,
 } from "@/lib/save-outbox";
-import { SaveStatus } from "@/components/ui/save-status";
+import { SaveIndicator, SaveStatus } from "@/components/ui/save-status";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDemoApi } from "@/lib/demo/mode";
 
@@ -926,9 +927,13 @@ export function NotesWidget() {
           // The edit is safe in the outbox and retried automatically; the status chip shows
           // "Couldn't save · Retry" / "Offline". Only toast the first failure of a streak.
           if (snapshot.id) {
-            const firstFailure = !failureToastShownRef.current;
             markFailed("note", snapshot.id, error);
-            if (firstFailure && navigator.onLine) {
+            // Only once it's a real error (a single blip retries silently) and we're online.
+            if (
+              !failureToastShownRef.current &&
+              navigator.onLine &&
+              getSaveState("note", snapshot.id) === "error"
+            ) {
               failureToastShownRef.current = true;
               toast({
                 title: "Couldn't save your note",
@@ -1274,6 +1279,23 @@ export function NotesWidget() {
       flashRemote([remote.id]);
     });
   }, [applyRemoteNote, handleRemoteDelete, isActiveNoteBusy, flashRemote]);
+
+  // ⌘/Ctrl+S saves the open note now (and keeps the browser's "Save page" dialog away).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "s" || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (backgroundSaveTimeoutRef.current) {
+        clearTimeout(backgroundSaveTimeoutRef.current);
+        backgroundSaveTimeoutRef.current = null;
+      }
+      if (activeNoteRef.current) {
+        saveCurrentNote().catch((error) => console.error("⌘S save failed:", error));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [saveCurrentNote]);
 
   // Save outbox: start retries, apply this tab's own retried saves (BroadcastChannel never
   // echoes to the sender), and get the latest keystrokes into the outbox before the tab goes.
@@ -2030,22 +2052,6 @@ export function NotesWidget() {
       >
         Delete
       </SimpleDropdownItem>
-      <div className={notesStyles.noteMetaMenu}>
-        {activeNoteDates.created ? (
-          <>
-            <div className={notesStyles.noteMetaRow}>
-              <span className={notesStyles.noteMetaLabel}>Created</span>
-              <span>{activeNoteDates.created}</span>
-            </div>
-            <div className={notesStyles.noteMetaRow}>
-              <span className={notesStyles.noteMetaLabel}>Modified</span>
-              <span>{activeNoteDates.modified}</span>
-            </div>
-          </>
-        ) : (
-          <div className={notesStyles.noteMetaRow}>Not saved yet</div>
-        )}
-      </div>
     </SimpleDropdown>
   );
 
@@ -2268,6 +2274,15 @@ export function NotesWidget() {
                       />
                     ) : (
                       <>
+                        {/* Quiet save state; hover for saved / created / modified. */}
+                        {activeNote?.id && !activeNote.id.startsWith("draft-") && (
+                          <SaveIndicator
+                            kind="note"
+                            id={activeNote.id}
+                            created={activeNoteDates.created}
+                            modified={activeNoteDates.modified}
+                          />
+                        )}
                         <VoiceMicButton onStart={handleStartVoiceNote} />
                         {actionsDropdown}
                       </>
@@ -2277,7 +2292,7 @@ export function NotesWidget() {
               </div>
               {/* Save status: Saving… → Saved ✓, or Couldn't save · Retry / Offline (lib/save-outbox) */}
               <div className={notesStyles.saveStatus}>
-                <SaveStatus kind="note" id={activeNote?.id} />
+                <SaveStatus kind="note" id={activeNote?.id} problemsOnly />
               </div>
 
               {/* Content Editor - Scrollable - Tab Index 2 */}

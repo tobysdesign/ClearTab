@@ -1,52 +1,69 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "../ui/tooltip";
 
 import styles from "./button.module.css";
+import { ctButton, type CtButtonTier } from "./ct-button";
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(styles.baseButton, {
-  variants: {
-    variant: {
-      // Hierarchy tiers — the system. Every button is baseButton + one of these.
-      primary: styles.primary,
-      secondary: styles.secondary,
-      tertiary: styles.tertiary,
-      // Semantic flags (used alongside a tier's intent).
-      destructive: styles.destructive,
-      success: styles.success,
-      link: styles.link,
-      // Legacy names kept for back-compat, aliased onto the tiers so existing
-      // call sites converge without edits. Prefer primary/secondary/tertiary.
-      default: styles.secondary,
-      outline: styles.secondary,
-      ghost: styles.tertiary,
-      "ghost-icon": styles.tertiary,
-      white: styles.primary,
-    },
-    size: {
-      default: null,
-      sm: styles.sizeSm,
-      lg: styles.sizeLg,
-      icon: styles.iconSize,
-    },
-    // Composable width modifier — stacks on top of variant/size (e.g. ghost-icon + mini)
-    mini: {
-      true: styles.mini,
-      false: null,
-    },
-  },
-  defaultVariants: {
-    variant: "default",
-    size: "default",
-    mini: false,
-  },
-});
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "tertiary"
+  | "destructive"
+  | "success"
+  | "link"
+  // Legacy names, kept so existing call sites converge without edits.
+  | "default"
+  | "outline"
+  | "ghost"
+  | "ghost-icon"
+  | "white";
+type ButtonSize = "default" | "sm" | "lg" | "icon";
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+// Variant prop → shared tier class (named as in Figma). The code's old "secondary" look is
+// Figma's Tertiary button; the old "tertiary" is a borderless ghost.
+const TIER: Record<ButtonVariant, CtButtonTier> = {
+  primary: "primary",
+  white: "primary",
+  secondary: "tertiary",
+  default: "tertiary",
+  outline: "tertiary",
+  tertiary: "ghost",
+  ghost: "ghost",
+  "ghost-icon": "ghost",
+  destructive: "danger",
+  success: "success",
+  link: "link",
+};
+
+/** The button's classes: the shared system (ct-button) — e.g. `ct-btn ct-btn--md ct-btn--tertiary`. */
+function buttonVariants({
+  variant,
+  size,
+  mini,
+  className,
+}: {
+  variant?: ButtonVariant | null;
+  size?: ButtonSize | null;
+  mini?: boolean | null;
+  className?: string;
+} = {}) {
+  return cn(
+    ctButton({
+      tier: TIER[variant ?? "default"],
+      size: size === "sm" ? "sm" : size === "lg" ? "lg" : "md",
+      icon: size === "icon",
+    }),
+    mini && styles.mini,
+    className,
+  );
+}
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant | null;
+  size?: ButtonSize | null;
+  mini?: boolean | null;
   asChild?: boolean;
   tooltipLabel?: string;
   shortcut?: string;

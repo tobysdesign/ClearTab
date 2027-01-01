@@ -106,8 +106,15 @@ export function TasksDrawer() {
     </SimpleDropdown>
   ) : null;
 
+  // Only an unedited task can be dismissed by clicking the overlay (Esc / ✕ / Done always work).
+  const [edited, setEdited] = React.useState(false);
+  React.useEffect(() => {
+    if (!isOpen) setEdited(false);
+  }, [isOpen]);
+
   const formEl = (
     <EditTaskForm
+      onEditedChange={setEdited}
       key="stable-task-form"
       task={activeTask}
       onClose={handleModalClose}
@@ -128,6 +135,7 @@ export function TasksDrawer() {
         isOpen={isOpen}
         onClose={handleModalClose}
         hideHeader
+        dismissible={!edited}
         className={styles.taskSheet}
         scrimClassName={styles.scrimTint}
       >
@@ -145,6 +153,9 @@ export function TasksDrawer() {
       preferredPlacement="bottom"
       anchorToTrigger
       spotlight={false}
+      modal
+      dismissible={!edited}
+      scrimBlur="blur(1px)"
       scrimClassName={styles.scrimTint}
       className={styles.taskPopover}
     >

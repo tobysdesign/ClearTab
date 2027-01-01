@@ -81,7 +81,8 @@ export function DueByPill({ date, onSelect, emptyLabel = 'Due by', className = '
         <PopoverTrigger asChild>
           <button
             type="button"
-            className={`${styles.pill} ${calendarOpen ? styles.selected : styles.empty} ${className}`.trim()}
+            className={`${styles.pill} ct-pill ct-pill--due ${className}`.trim()}
+            data-state={calendarOpen ? 'open' : 'empty'}
           >
             <CalendarAddOnIcon size={20} className={styles.icon} />
             <span className={styles.label}>{emptyLabel}</span>
@@ -108,7 +109,8 @@ export function DueByPill({ date, onSelect, emptyLabel = 'Due by', className = '
       {/* The label pill sizes the slot, so swapping to Edit | ⋮ never shifts the row. */}
       <button
         type="button"
-        className={`${styles.pill} ${styles.active} ${split ? styles.hiddenKeepSpace : ''}`.trim()}
+        className={`${styles.pill} ct-pill ct-pill--due ${split ? styles.hiddenKeepSpace : ''}`.trim()}
+        data-state="set"
         onClick={() => setRevealed(true)}
         aria-label={`Due ${label}. Edit or clear the due date`}
         tabIndex={split ? -1 : 0}
@@ -137,7 +139,7 @@ export function DueByPill({ date, onSelect, emptyLabel = 'Due by', className = '
                   aria-label="Due date actions"
                   className={`${styles.splitMore} ${open ? styles.splitOn : ''}`}
                 >
-                  <MoreVertIcon size={18} />
+                  <MoreVertIcon size={14} />
                 </button>
               </>
             )}

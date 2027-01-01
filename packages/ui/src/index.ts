@@ -1,5 +1,6 @@
 // Core components - lightweight and essential
 export { Button, buttonVariants } from "./components/button/button";
+export { ctButton, type CtButtonSize, type CtButtonTier } from "./components/button/ct-button";
 export type { ButtonProps } from "./components/button/button";
 export {
   WidgetContainer,

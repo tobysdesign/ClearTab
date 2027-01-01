@@ -62,6 +62,10 @@ describe("save outbox", () => {
     const e = outbox.getPendingEntry("note", "n1")!;
     expect(e.attempts).toBe(1);
     expect(e.nextAttemptAt).toBeGreaterThan(Date.now());
+    // One blip stays quiet ("saving" while the quick retry is pending)…
+    expect(outbox.getSaveState("note", "n1")).toBe("saving");
+    // …a repeat failure is a real error.
+    outbox.markFailed("note", "n1", new Error("boom again"));
     expect(outbox.getSaveState("note", "n1")).toBe("error");
     nav.onLine = false;
     expect(outbox.getSaveState("note", "n1")).toBe("offline");

@@ -98,3 +98,23 @@
   transform: translateY(-50%) rotate(315deg);
 }
 
+
+/* Modal mode: the scrim blocks the page behind (and owns outside clicks). */
+.scrimModal {
+  pointer-events: auto;
+}
+
+/* A refused dismiss (edits in progress): a small, quick nudge toward the user. */
+.nudge {
+  animation: panelNudge 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes panelNudge {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.018); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge { animation: none; }
+}
